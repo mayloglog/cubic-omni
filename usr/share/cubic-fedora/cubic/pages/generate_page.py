@@ -64,6 +64,7 @@ from cubic.pages import options_page
 from cubic.utilities import constructor
 from cubic.utilities import displayer
 from cubic.utilities import file_utilities
+from cubic.utilities import i18n
 from cubic.utilities import iso_utilities
 from cubic.utilities import logger
 from cubic.utilities import model
@@ -1009,7 +1010,8 @@ def _rebuild_live_initramfs(initrd_file_name, version_name, release_name):
     logger.log_value('Rebuilding live initramfs for', release_name)
     displayer.update_label(
         'generate_page__copy_boot_files_message',
-        f'Rebuilding the live initramfs for kernel {release_name} ...',
+        i18n.tr_template(
+            'Rebuilding the live initramfs for kernel {n} ...', n=release_name),
         False)
 
     def progress_callback(percent):

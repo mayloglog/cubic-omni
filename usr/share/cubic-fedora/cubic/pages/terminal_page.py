@@ -65,6 +65,7 @@ from cubic.utilities import console
 from cubic.utilities import constructor
 from cubic.utilities import displayer
 from cubic.utilities import file_utilities
+from cubic.utilities import i18n
 from cubic.utilities import iso_utilities
 from cubic.utilities import logger
 from cubic.utilities import model
@@ -1092,7 +1093,7 @@ def update_status(status):
         message = 'You are in the virtual environment.'
         displayer.update_status_image('terminal_page__status', OK)
         displayer.update_label('terminal_page__status_label', message, False)
-        displayer.update_label('terminal_page__kernel_version_label', f'kernel {model.application.kernel_version}')
+        displayer.update_label('terminal_page__kernel_version_label', i18n.tr_template('kernel {n}', n=model.application.kernel_version))
     else:
         message = 'You are not in the virtual environment.'
         displayer.update_status_image('terminal_page__status', ERROR)

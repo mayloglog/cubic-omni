@@ -87,6 +87,7 @@ def initialize(application_directory):
     """
 
     global translations
+    global inverse_translations
     global language
     global active
     global _application_directory
@@ -198,6 +199,35 @@ def tr(text):
         return inverse_translations.get(str(text), str(text))
 
 
+def tr_template(text, **values):
+    """
+    Translate a template string, then substitute ``{name}`` placeholders.
+
+    Dynamic messages that are built with an f-string (for example,
+    ``f'kernel {version}'``) cannot be looked up in the translation
+    dictionary, because the dictionary stores the template (``kernel
+    {n}``), not every possible fully formatted result. Use this helper
+    for such messages: the template is translated first and the values
+    are filled in afterwards.
+
+    Arguments:
+    text : str
+        The template, using ``{name}`` style placeholders, for example
+        ``'kernel {n}'``.
+    values
+        Keyword arguments whose names match the placeholders.
+
+    Returns:
+    : str
+        The translated, formatted text.
+    """
+
+    translated = tr(text)
+    for name, value in values.items():
+        translated = translated.replace('{' + name + '}', str(value))
+    return translated
+
+
 def toggle_language():
     """
     Toggle the display language between the original (English) texts and
@@ -273,7 +303,11 @@ def translate_widgets(builder):
         if not isinstance(obj, Gtk.Widget): continue
         # Do not translate editable widgets (the text is user content).
         if isinstance(obj, Gtk.Editable): continue
-        for property_name in ('label', 'title', 'text'):
+        # GTK property names use hyphens (for example, "tooltip-text").
+        # Include every property that can hold user-visible text; otherwise
+        # tooltips stay in English even though a translation exists.
+        for property_name in ('label', 'title', 'text', 'tooltip-text',
+                              'placeholder-text', 'tooltip-markup'):
             try:
                 # Only widgets that support the property.
                 if not obj.find_property(property_name): continue

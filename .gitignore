@@ -11,3 +11,7 @@ debian/.debhelper/
 # Python
 __pycache__/
 *.py[cod]
+
+# WorkBuddy 本机工具数据（翻译临时目录、浏览器 profile、工作日志）
+.workbuddy/tmp/
+.workbuddy/memory/

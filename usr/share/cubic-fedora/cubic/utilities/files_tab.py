@@ -56,6 +56,7 @@ from cubic.choosers import copy_file_chooser
 from cubic.navigator import handle_navigation
 from cubic.utilities.files_tree import FilesTree
 from cubic.utilities import file_utilities
+from cubic.utilities import i18n
 from cubic.utilities import logger
 from cubic.utilities import model
 
@@ -374,7 +375,7 @@ class FilesTab:
         button.set_sensitive(is_valid)
 
         label = model.builder.get_object(self.CREATE_FILE_MESSAGE_LABEL)
-        label.set_text(message)
+        label.set_text(i18n.tr(message))
         context = label.get_style_context()
         if not is_valid:
             context.add_class('error')
@@ -453,7 +454,7 @@ class FilesTab:
         button.set_sensitive(is_valid)
 
         label = model.builder.get_object(self.CREATE_DIRECTORY_MESSAGE_LABEL)
-        label.set_text(message)
+        label.set_text(i18n.tr(message))
         context = label.get_style_context()
         if not is_valid:
             context.add_class('error')
@@ -530,7 +531,7 @@ class FilesTab:
         button.set_sensitive(is_valid)
 
         label = model.builder.get_object(self.RENAME_DIRECTORY_MESSAGE_LABEL)
-        label.set_text(message)
+        label.set_text(i18n.tr(message))
         context = label.get_style_context()
         if not is_valid:
             context.add_class('error')
@@ -637,7 +638,7 @@ class FilesTab:
         button.set_sensitive(is_valid)
 
         label = model.builder.get_object(self.RENAME_FILE_MESSAGE_LABEL)
-        label.set_text(message)
+        label.set_text(i18n.tr(message))
         context = label.get_style_context()
         if not is_valid:
             context.add_class('error')
@@ -902,7 +903,7 @@ class FilesTab:
         entry.handler_unblock_by_func(self.on_changed_rename_directory_target_file_name_entry)
 
         label = model.builder.get_object(self.RENAME_DIRECTORY_MESSAGE_LABEL)
-        label.set_text(NEW_DIRECTORY_NAME_MESSAGE)
+        label.set_text(i18n.tr(NEW_DIRECTORY_NAME_MESSAGE))
         context = label.get_style_context()
         context.remove_class('error')
 
@@ -937,7 +938,7 @@ class FilesTab:
         entry.set_text(file_name)
 
         label = model.builder.get_object(self.DELETE_DIRECTORY_MESSAGE_LABEL)
-        label.set_text(DELETE_DIRECTORY_MESSAGE)
+        label.set_text(i18n.tr(DELETE_DIRECTORY_MESSAGE))
         context = label.get_style_context()
         context.add_class('error')
 
@@ -980,7 +981,7 @@ class FilesTab:
         entry.handler_unblock_by_func(self.on_changed_rename_file_target_file_name_entry)
 
         label = model.builder.get_object(self.RENAME_FILE_MESSAGE_LABEL)
-        label.set_text(NEW_FILE_NAME_MESSAGE)
+        label.set_text(i18n.tr(NEW_FILE_NAME_MESSAGE))
         context = label.get_style_context()
         context.remove_class('error')
 
@@ -1014,7 +1015,7 @@ class FilesTab:
         entry.set_text(file_name)
 
         label = model.builder.get_object(self.DELETE_FILE_MESSAGE_LABEL)
-        label.set_text(DELETE_FILE_MESSAGE)
+        label.set_text(i18n.tr(DELETE_FILE_MESSAGE))
         context = label.get_style_context()
         context.add_class('error')
 
