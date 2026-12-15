@@ -45,6 +45,7 @@ from cubic.utilities import file_utilities
 from cubic.utilities import iso_utilities
 from cubic.utilities import logger
 from cubic.utilities import model
+from cubic.utilities import package_removal
 
 ########################################################################
 # Global Variables & Constants
@@ -706,20 +707,21 @@ def create_standard_removable_packages_list():
     logger.log_value('New number of packages to be retained for a standard install', number_of_packages_to_retain)
 
     # Save the standard install packages remove file.
-    if model.project.distro_family == 'fedora':
+    if package_removal.is_fedora():
         # Fedora family: Write a Kickstart exclude snippet instead of a
         # filesystem.manifest-remove file. Anaconda treats a "-<package
         # name>" entry in the "%packages" section as a package to
-        # exclude during the installation. The snippet is saved in the
-        # custom disk directory, so that it can be merged into a main
-        # Kickstart file.
-        if removable_packages_list:
-            file_path = os.path.join(model.project.custom_disk_directory, model.layout.ks_exclude_standard_file_name)
-            lines = ['%packages']
-            for package_name in removable_packages_list:
-                lines.append(f'-{package_name}')
-            lines.append('%end')
-            file_utilities.write_lines(lines, file_path, raise_exception=False)
+        # exclude during installation on Anaconda-based disks. On pure
+        # live disks (no Anaconda), Generate applies the same list with
+        # dnf remove inside the chroot.
+        # Write the file even when the list is empty, so that clearing all
+        # selections on a later visit is persisted.
+        file_path = package_removal.get_removal_file_path('standard')
+        lines = ['%packages']
+        for package_name in removable_packages_list:
+            lines.append(f'-{package_name}')
+        lines.append('%end')
+        file_utilities.write_lines(lines, file_path, raise_exception=False)
     else:
         # Debian family: Save the standard install filesystem.manifest-
         # remove file. If there are no packages to remove, an empty
@@ -773,18 +775,14 @@ def create_minimal_removable_packages_list():
     logger.log_value('New number of packages to be retained for a minimal install', number_of_packages_to_retain)
 
     # Save the minimal install packages remove file.
-    if model.project.distro_family == 'fedora':
-        # Fedora family: Write a Kickstart exclude snippet instead of a
-        # filesystem.manifest-minimal-remove file. This snippet needs
-        # to be merged into a main Kickstart file by the build process,
-        # in order to take effect during the installation.
-        if removable_packages_list:
-            file_path = os.path.join(model.project.custom_disk_directory, model.layout.ks_exclude_minimal_file_name)
-            lines = ['%packages']
-            for package_name in removable_packages_list:
-                lines.append(f'-{package_name}')
-            lines.append('%end')
-            file_utilities.write_lines(lines, file_path, raise_exception=False)
+    if package_removal.is_fedora():
+        # Fedora family: same Kickstart exclusion snippet as standard.
+        file_path = package_removal.get_removal_file_path('minimal')
+        lines = ['%packages']
+        for package_name in removable_packages_list:
+            lines.append(f'-{package_name}')
+        lines.append('%end')
+        file_utilities.write_lines(lines, file_path, raise_exception=False)
     else:
         # Debian family: Save the minimal install filesystem.manifest-
         # minimal-remove file, even if there are no packages to remove.

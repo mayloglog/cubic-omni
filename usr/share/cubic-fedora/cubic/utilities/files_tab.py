@@ -95,7 +95,12 @@ class FilesTab:
 
         # Load the user interface and immediately connect the signals to
         # the handlers.
+        # This UI is loaded lazily, potentially after the user changed the
+        # display language. Translate the newly added widgets so they do
+        # not stay in English (see i18n.translate_new_objects()).
+        existing_objects = set(model.builder.get_objects())
         model.builder.add_from_file(file_path)
+        i18n.translate_new_objects(model.builder, existing_objects)
         model.builder.connect_signals(
             {
                 self.ON_CHANGED_CREATE_DIRECTORY_FILE_NAME_ENTRY: self.on_changed_create_directory_file_name_entry,

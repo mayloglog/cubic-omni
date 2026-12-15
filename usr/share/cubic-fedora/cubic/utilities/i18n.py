@@ -193,10 +193,25 @@ def tr(text):
     """
 
     if not text: return text
+    value = str(text)
     if active:
-        return translations.get(str(text), str(text))
+        translated = translations.get(value)
+        if translated is None and value != value.strip():
+            base = translations.get(value.strip())
+            if base is not None:
+                prefix = value[:len(value) - len(value.lstrip())]
+                suffix = value[len(value.rstrip()):]
+                translated = prefix + base + suffix
+        return translated if translated is not None else value
     else:
-        return inverse_translations.get(str(text), str(text))
+        translated = inverse_translations.get(value)
+        if translated is None and value != value.strip():
+            base = inverse_translations.get(value.strip())
+            if base is not None:
+                prefix = value[:len(value) - len(value.lstrip())]
+                suffix = value[len(value.rstrip()):]
+                translated = prefix + base + suffix
+        return translated if translated is not None else value
 
 
 def tr_template(text, **values):
@@ -282,7 +297,7 @@ def current_display_language():
 
 
 
-def translate_widgets(builder):
+def translate_widgets(builder, objects=None):
     """
     Translate the translatable texts of all widgets that were loaded by
     the builder (labels, buttons, menu items, window titles, etc.). This
@@ -292,6 +307,12 @@ def translate_widgets(builder):
     Arguments:
     builder : Gtk.Builder
         The builder that contains all of the widgets.
+    objects : iterable of GObject.Object, optional
+        Translate only these objects instead of every object in the
+        builder. Used by user interfaces that are loaded lazily (for
+        example the Kernel tab and Files tab), which are added to the
+        shared builder *after* the language was toggled and therefore
+        missed the initial translate_widgets() call.
     """
 
     if not translations and not inverse_translations: return
@@ -299,7 +320,8 @@ def translate_widgets(builder):
     import gi
     from gi.repository import Gtk
 
-    for obj in builder.get_objects():
+    target_objects = objects if objects is not None else builder.get_objects()
+    for obj in target_objects:
         if not isinstance(obj, Gtk.Widget): continue
         # Do not translate editable widgets (the text is user content).
         if isinstance(obj, Gtk.Editable): continue
@@ -318,3 +340,26 @@ def translate_widgets(builder):
                     obj.set_property(property_name, translated_value)
             except (AttributeError, TypeError, ValueError):
                 continue
+
+
+def translate_new_objects(builder, existing_objects):
+    """
+    Translate widgets that were added to a shared builder after a previous
+    translation pass. User interfaces such as the Kernel tab and Files tab
+    are loaded lazily (on first use), which can be after the user toggled
+    the display language. Those widgets miss the initial
+    translate_widgets() call and would otherwise stay in English.
+
+    Arguments:
+    builder : Gtk.Builder
+        The shared builder.
+    existing_objects : set
+        The set of objects returned by builder.get_objects() *before* the
+        new user interface file was loaded. Only the newly added objects
+        are translated.
+    """
+
+    if not translations and not inverse_translations: return
+    new_objects = [obj for obj in builder.get_objects() if obj not in existing_objects]
+    if new_objects:
+        translate_widgets(builder, objects=new_objects)

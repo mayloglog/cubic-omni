@@ -68,6 +68,7 @@ from cubic.utilities import i18n
 from cubic.utilities import iso_utilities
 from cubic.utilities import logger
 from cubic.utilities import model
+from cubic.utilities import package_removal
 from cubic.utilities.processor import execute_synchronous
 from cubic.utilities.progressor import track_progress
 
@@ -209,6 +210,16 @@ def enter(action, old_page=None):
 
         displayer.update_status('generate_page__create_squashfs', PROCESSING)
         time.sleep(SLEEP_0500_MS)
+
+        # Fedora family: apply the user's package removal selections to the
+        # live root file system before it is compressed. This is skipped in
+        # fast mode (the existing squashfs image is reused) and for disks
+        # that have an Anaconda installer (they use Kickstart exclusions).
+        if not model.options.reuse_squashfs_image:
+            is_error, removal_message = _remove_fedora_packages_from_live_root()
+            if is_error: return  # Stay on this page.
+            if removal_message:
+                logger.log_value('Package removal warning', removal_message)
 
         # TODO: Should we check model.layout.squashfs_file_name, instead
         # of model.layout.minimal_squashfs_file_name, as on the extract
@@ -986,6 +997,78 @@ def _validate_live_initramfs(initrd_file_path, version_name, release_name):
     )
     logger.log_value('Error. The selected initramfs is not a live initramfs', release_name)
     return False, message
+
+
+def _remove_fedora_packages_from_live_root():
+    """
+    For Fedora family disks, apply the user's package removal selections
+    directly to the live root file system when the disk has no Anaconda
+    installer.
+
+    Anaconda-based disks consume the Kickstart "%packages -pkg" snippet
+    during installation, so their root file system is left untouched.
+    Pure live disks (the common Cubic-Fedora case) are booted and used as-is,
+    so the only way to honour the selection is to remove the packages
+    with dnf inside the chroot, before the root is compressed into the new
+    squashfs image.
+
+    Returns:
+    (is_error, message)
+    """
+    if not package_removal.is_fedora():
+        logger.log_value('Skip package removal. Not a Fedora family disk', model.project.distro_family)
+        return False, None
+
+    removal_file_path = package_removal.get_removal_file_path('standard')
+    packages = package_removal.read_removable_packages(removal_file_path)
+    if not packages:
+        logger.log_value('Skip package removal. No packages selected', removal_file_path)
+        return False, None
+
+    root_directory = model.project.custom_root_directory
+
+    # Anaconda disks handle removals through Kickstart during install.
+    if package_removal.has_anaconda(root_directory):
+        logger.log_value(
+            'Keep packages in the live root; Anaconda will apply the Kickstart exclusions',
+            len(packages))
+        return False, None
+
+    if not package_removal.dnf_available(root_directory):
+        message = (
+            'Warning. Unable to remove selected packages from the live root: '
+            'dnf is not installed in the chroot. The generated disk will '
+            'contain the original package set.')
+        logger.log_value('Warning', message)
+        # Non-fatal: the disk is still usable, only the removals are skipped.
+        return False, message
+
+    program = os.path.join(model.application.directory, 'commands', 'remove-packages')
+    command = ['pkexec', program, root_directory, '@' + removal_file_path]
+
+    logger.log_value('Remove selected packages from the live root', packages)
+    displayer.update_label(
+        'generate_page__create_squashfs_message',
+        i18n.tr_template('Removing {n} selected package(s) from the live file system ...', n=len(packages)),
+        False)
+
+    def progress_callback(percent):
+        displayer.update_progress_bar_percent('generate_page__create_squashfs_progress_bar', percent)
+
+    try:
+        track_progress(command, progress_callback, working_directory=os.path.sep)
+    except InterruptException as exception:
+        logger.log_value('Propagate exception', exception)
+        raise exception
+    except Exception as exception:
+        logger.log_value('Do not propagate exception', exception)
+        message = 'Warning. Unable to remove the selected packages from the live file system.'
+        logger.log_value('Warning', message)
+        # Non-fatal: continue generating the disk with the original packages.
+        return False, message
+
+    logger.log_value('Removed the selected packages from the live root', len(packages))
+    return False, None
 
 
 def _rebuild_live_initramfs(initrd_file_name, version_name, release_name):

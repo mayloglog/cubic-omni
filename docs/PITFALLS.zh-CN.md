@@ -3,7 +3,7 @@
 > 适用对象：在本机（Windows + Git Bash，工作区 `D:\GitHub\cubic_fedora`）继续推进本项目的自己 / 其他 AI 开发助手。
 > 本文只记录**本机实际踩过并修复的坑**与**当前代码中已固化的对策**，不重复 README 的基础用法，也不猜测未在本机验证的行为。
 > 内容来源两部分：**早期（12.1–12.20）核心链路开发**的踩坑记录（现已固化，本会话未逐条重跑），以及**本机本会话**打包 / rpmdb 的实测修复。后者分析了对应代码仍然存在，未实测的章节会明确标注。
-> 对应代码状态：`main` HEAD `a29bf94`，与 `origin/main` 同步；版本来自 `debian/changelog` 首行（`2026.12.28`，release `1`）。
+> 对应代码状态：版本来自 `debian/changelog` 首行（`2026.12.29`，release `1`）；本机有多处未提交改动（i18n / rpmdb / 包移除功能），以工作区实际文件为准。
 > 仓库：`https://github.com/mayloglog/cubic_fedora.git`，分支 `main`。
 
 ---
@@ -29,8 +29,11 @@
 | 三平台包要能单独选择构建 | 工作流 | [A5](#a5-三个打包工作流拆成独立文件) |
 | Prepare 页 `cannot open Packages database`、软件包列表 0 | rpmdb 路径 | [B](#b-fedora-系-rpmdb-路径坑本机最大一处) |
 | `%%{NAME}` 假包名、警告后又报 0 包、警告打印两遍 | 重构回归 | [B4](#b4-重构过程中踩的三个回归坑) |
+| 读到 1697 行却解析出 0 包、rpm 6 输出字面 `\t` | 分隔符转义 | [B5](#b5-真正的根因queryformat-的字面-t-让-1697-个包全被跳过rpm-6) |
+| Fedora 显示 "no packages for removal"、Packages 页不出现 | 包移除功能缺失 | [B6](#b6-identified-no-packages-for-removal-与-fedora-包移除功能缺失2026-12-15) |
 | 本机是 Windows，跑不了 `rpmbuild` / `makepkg` | 环境限制 | [C](#c-本机环境限制) |
 | 切了语言但很多文本还是英文（tooltip / 文件页消息 / 动态消息） | i18n 机制 | [H](#h-翻译选项加了但很多没翻译) |
+| 内核页/文件页标签全英文、带换行 label 不翻 | 延迟加载 UI / 跨行 label | [H1](#h1-四类有词条也不显示中文的机制坑2026-12-15-修复) |
 | 词典里有译文却不生效、切回英文串味 | i18n 双向表 | [H2](#h2-词典冲突与双向表) |
 | 历史报错原文，想知道修没修 | 日志速查 | [失败日志速查](#失败日志速查) |
 
@@ -46,6 +49,9 @@
 2. **任何网页 / 文档链接打不开，立即停下，把原样网址发给用户**，不要换镜像、换搜索词绕过，也不要把"打不开"当成"内容不存在"。本机查 rpm 官方手册页时就停在这一点上，实现改为不依赖该页内容。
 3. 日志、笔记、旧会话与当前代码冲突时，**以当前代码为准**；无法判断时按第 1 条停下询问。
 4. 不要以"先做了再说"跳过验证：YAML 解析、`python -m py_compile`、模板替换、文件清单覆盖检查该做就做；本机跑不了的（容器构建、真实 ISO）要明确说明未实测，不能声称已验证。
+5. **缺依赖不要浪费 token 自动安装，给出命令让用户手动装。** 先用权威工具拿到精确缺失清单（Debian 系用 `dpkg-checkbuilddeps`，它会列出 unmet build dependencies），再把一条可直接复制的 `sudo apt install -y ...` 交给用户。**不要**自己跑 apt/远程循环安装，尤其在慢速远程 shell 上——既耗 token 又容易和用户手动操作抢 apt 锁。用户装完回报后，验证一次（再跑 `dpkg-checkbuilddeps` 无输出即齐），再继续构建。
+   - 反例：远程构建 deb 时，自动跑 `apt-get update` 卡住两分钟被后台化，最后用户说"给我命令我自己装"。
+   - 正例：`dpkg-checkbuilddeps` 精确报出只缺 `debhelper dh-python python3-all`，直接给出这 3 个包的安装命令。
 
 ---
 
@@ -130,7 +136,8 @@
 
 ### B3. 已固化对策（`prepare_page.py` 的 `_create_rpm_package_details_list()`）
 
-- 候选路径：`usr/lib/sysimage/rpm`、`lib/sysimage/rpm`、`var/lib/rpm`、`usr/share/rpm`，每种尝试三种 `--dbpath` 写法（相对 root、root 内绝对路径、宿主绝对路径），加上默认位置，共 **13 次**查询；拿到任意有效 `NAME<TAB>VERSION` 即判定成功。
+- 候选路径：`usr/lib/sysimage/rpm`、`lib/sysimage/rpm`、`var/lib/rpm`、`usr/share/rpm`，每种尝试三种 `--dbpath` 写法（root 内绝对路径 `/xxx`、相对 root `xxx`、宿主绝对路径 `<root>/xxx`），加上默认位置，共 **13 次**查询；拿到任意有效 `NAME<TAB>VERSION` 即判定成功。
+- 候选顺序：rpm 6 要求 `--dbpath` 必须以 `/` 开头、且把绝对路径理解为在 `--root` 之内（会拒绝相对路径，宿主绝对路径会被二次拼到 root 后变成错路径）。所以 **root 内绝对路径 `/usr/lib/sysimage/rpm` 优先**，其余两种作为旧版 rpm 兼容兜底。
 - 查询前打印每个候选目录的实际情况（symlink 目标、目录内文件、`missing`），便于区分"库不存在"和"库存在但 rpm 打不开"；每次查询的不同错误去重后全部打印。
 - 解析函数 `_parse_rpm_query_result()` 跳过空行和不含 tab 的错误/警告行。
 - **读不到 rpmdb 不再阻断**：`package_query_is_fatal = False`，显示 OPTIONAL 警告后继续定制/生成，只是移除列表为空；宿主机没装 `rpm` 命令仍是致命错误（提示 `sudo apt install rpm`）。
@@ -151,6 +158,59 @@
 python -m py_compile usr/share/cubic-fedora/cubic/pages/prepare_page.py
 # 再用样例字符串验证 _parse_rpm_query_result() 跳过错误行、解析出正确包名
 ```
+
+### B5. 真正的根因：`query_format` 的字面 `\t` 让 1697 个包全被跳过（rpm 6）
+
+前面 B1–B4 全是路径和状态处理问题，**但包列表仍为 0 的真凶不在路径**。路径修好后能读到 1697 行，解析结果却还是 0，完整链路：
+
+1. 原 `query_format = '%{NAME}\\t%{VERSION}\\n'`（Python 里 `\\t` 是「字面反斜杠+t」两个字符）。
+2. rpm 6.1.0（测试机版本）不把字面 `\t` 展开成制表符，`--qf` 输出的每行是 `libgcc\t16.2.1`（字面 `\t`）。
+3. `_parse_rpm_query_result()` 用 `'\t' not in line`（真 tab）判断，把 1697 行全当成错误行跳过 → 返回空列表 → 警告 + 0 包。
+4. Charm：`\n` 在 rpm 6 下反而能正常换行（所以看起来像"查到了但解析没了"）。
+
+排查关键：**先看 `rpm` 原始输出行的 repr**。若显示 `'libgcc\\t16.2.1'`（双反斜杠）就是字面量问题，别再在路径上打转。实测确认命令（测试机 `192.168.1.100`，custom-root 见下）：
+
+```bash
+# 能读到 1697 行的唯一正确写法：--dbpath 用 root 内绝对路径
+rpm --root="/mnt/A2/fedora-mini/custom-root" --dbpath="/usr/lib/sysimage/rpm" -qa --qf "%{NAME}\t%{VERSION}\n"
+```
+
+已固化对策：
+
+- `query_format` 改用**真 tab / 真换行**：`'%{NAME}' + chr(9) + '%{VERSION}' + chr(10)`，各版本 rpm 都输出真分隔符。
+- `_parse_rpm_query_result()` 兼容兜底：若行内含字面 `\t` 而无真 tab，先 `replace('\\t', '\t', 1)` 再切分，兼容仍输出字面量的 rpm 版本。
+- 命中时日志打印 `Number of installed packages found <数量>`，便于一眼确认。
+
+实测（远程测试机，安装后的 `/usr/share` 版本）：解析出 **1697 个包**，如 `libgcc 16.2.1`、`redhat-systemd-presets 102`。注意测试机上 `lib` 是 `usr/lib` 的符号链接，所以 `lib/sysimage/rpm` 与 `usr/lib/sysimage/rpm` 是同一真实目录，`rpmdb.sqlite` 121MB、WAL 模式。
+
+---
+
+## B6. "Identified no packages for removal" 与 Fedora 包移除功能缺失（2026-12-15）
+
+现象：Prepare 页显示 `Identified no packages for removal during a standard install.`（灰色 ⓘ OPTIONAL，非红色报错），并且 Packages 页根本不出现，无法勾选要移除的包。
+
+坑点分层（**这条 0 和 B5 的 rpm 查询 0 包不是同一条链路**）：
+
+1. 截图里的数字是 **standard 移除清单匹配数**（`prepare_page.py` 第 281 行 `populate_package_details_list_for_standard_install()` 的返回值），不是已安装包数。已安装包查询（B5）其实已修好，实测 1697 个。
+2. Fedora ISO 没有 Debian 的 `filesystem.manifest-remove`，`model.layout.standard_remove_file_name` 为空 → 移除列表天然为空 → 显示 0。
+3. 更致命：`validate_page()` 和 `enter()` 都拿 `standard_remove_file_name` 判断，**Fedora 下为空就跳过 Packages 页**，用户连勾选的机会都没有。
+4. 代码库里其实早有半成品：`packages_page.py` 会写 `%packages / -pkg / %end` 的 ks 片段、`model.layout.ks_exclude_*` 也定义了，但从没接入生成流程，也没让 Fedora 进入 Packages 页。
+
+**Fedora 到底支不支持移除清单？** 支持，但要分两种 ISO：
+
+- **Anaconda 安装盘**（官方 Fedora live 安装盘那种，带 `/usr/bin/anaconda`）：kickstart `%packages` 段的 `-包名` 是官方标准排除机制，安装时生效。
+- **纯 live 系统盘**（测试机的 `Fedora Base 45` 就是这种，`rpm -q anaconda` 查不到、rootfs/initrd 里没有 anaconda）：没有安装阶段，ks 片段没有消费点。要移除包只能在 Generate 阶段用 `dnf remove` 直接从 live root 删包，再压 squashfs。
+
+已固化对策：
+
+- 新增 `cubic/utilities/package_removal.py`，统一两个家族的判断：`is_fedora()` / `is_supported(kind)` / `get_removal_file_path(kind)` / `read_removable_packages()`（同时解析纯列表和 ks 片段两种格式）/ `has_anaconda(root)` / `dnf_available(root)`。
+- `prepare_page.py`：standard/minimal 清单读取、状态判断、"是否显示 Packages 页"两处判断，全部改走 `package_removal`，Fedora 下 `is_supported()` 恒 True → 进入 Packages 页。
+- `packages_page.py`：Fedora 下把勾选结果写成 ks 片段（写在 custom-disk 根目录，非 squashfs 里），即使清空也写文件以便持久化。
+- 新增 `commands/remove-packages`：在 chroot 里用 `systemd-nspawn ... dnf remove -y` 批量移除，支持 `@<文件>` 传入列表（自动去 `-`、跳过 `%`/注释）。
+- `generate_page.py`：压缩 squashfs 之前调用 `_remove_fedora_packages_from_live_root()`——纯 live 盘执行 dnf remove；Anaconda 盘跳过（交给安装器的 ks 片段）；fast 模式（复用 squashfs）跳过；dnf 缺失或失败仅警告不阻断。
+- 判断 live 盘有没有 Anaconda 用 `has_anaconda()`（查 `usr/bin/anaconda`、`liveinst` 等），别靠 ISO 名字猜。
+
+实测（远程测试机）：`is_supported=True`、`has_anaconda=False`、`dnf_available=True`、`read_removable_packages()` 正确解析 ks 片段；`remove-packages` 脚本 stub 测试三种输入（@文件/直接参数/空列表）均正确；离线 chroot 里 `dnf remove --assumeno bash-completion` 能正常解析（未实际删除用户项目）。deb 升到 `2026.12.29-fedora1` 构建安装成功。**未在真实 Generate 流程里端到端删包**（会改用户项目，故未跑）。
 
 ---
 
@@ -277,8 +337,13 @@ python -m py_compile usr/share/cubic-fedora/cubic/pages/prepare_page.py
 | `files_tab.py` 的文件操作提示全英文 | 该模块没 import i18n，8 条消息走 `label.set_text()` 直接写入，绕过 `tr()` | import i18n 并给消息包 `tr()`；**文件路径/文件名是用户数据，不能翻** |
 | `kernel 6.8` / `Rebuilding ... kernel ...` 永远英文 | 动态 f-string 拼好后整句查词典，词典里只有模板 `kernel {n}` | 新增 `i18n.tr_template(text, **values)`：先翻模板再填值；相关页 import i18n 后改用 |
 | 切换语言有时不生效、切回英文串味 | `initialize()` 里 `inverse_translations = {}` 漏了 `global`，重置落在局部变量 | 补 `global inverse_translations` |
+| 内核页（Kernel source / Refresh list / Notes 那一大段）与文件页标签全英文 | `kernel_tab.ui`、`files_tab.ui` 是**延迟加载**的（进 Options / Files 页时才 `add_from_file`），晚于用户点语言按钮那次 `translate_widgets()`，永远错过翻译 | `translate_widgets(builder, objects=...)` 支持只翻指定对象；新增 `i18n.translate_new_objects(builder, before_set)`，两个类在 `add_from_file` 前后取差集立即翻译 |
+| `Faster` / `Slower` / `Original Disk...` 等 `.ui` 里带换行的 label 不翻 | `.ui` 文本写成 `Faster\n`、`\nSlower`，`tr()` 用带换行的原值查词典，而词典键是 strip 后的 | `tr()` 加 strip 兜底：原值查不到就查 `value.strip()`，再把首尾空白贴回译文；双向都做 |
 
-**关键纪律**：`translate_widgets()` 只在点语言按钮那一刻跑一次。此后运行时新写入的文本必须自己走 `tr()`——`displayer.update_label()` 内部已内置 `tr()`，但直接 `.set_text()` / `.set_label()` 的地方要手动包，否则词典里有也不翻。
+**关键纪律**：`translate_widgets()` 只在点语言按钮那一刻跑一次。此后新出现的文本有三类会漏，必须分别处理：
+1. **运行时写入的文本**（`update_label` / `insert_box_label` / 直接 `.set_text()`）：`update_label` 已内置 `tr()`；其它调用点必须手动包 `tr()` 或 `tr_template()`。
+2. **延迟加载的整个 UI**（KernelTab / FilesTab）：加载后立即调 `i18n.translate_new_objects()`。
+3. **动态步骤消息里的数字/复数词**（`Found one initrd file`）：这类通用词（one/file）不放进全局词典——会污染反向表、和 UI 里 `File` 标签冲突。在调用模块内做局部映射（如 `prepare_page._localize_count_parts()`）。
 
 ### H2. 词典冲突与双向表
 
@@ -288,7 +353,12 @@ python -m py_compile usr/share/cubic-fedora/cubic/pages/prepare_page.py
 
 ### H3. 用 Bing 有头浏览器批量翻译（省 token）
 
-用户要求翻译走 `D:\翻译工作流复用指南\translation-tools`，不直接消耗模型 token。流程：待翻文本写 `sources.json` → `prepare_any.py` 分批（哨兵 `ZZNLZZ` 代内部换行、每批 ≤1000 字符）→ 有头 Edge（`--remote-debugging-port=9222` + Bing translator）→ `translate.mjs`（CDP 灌入/读回、行数与占位符校验）→ 检查 `results_0.json` → 写回词典。本次 25 条一次翻完、无超时；`kernel {n}` 被 Bing 原样返回，手工修正为"内核 {n}"。
+用户要求翻译走 `D:\翻译工作流复用指南\translation-tools`，不直接消耗模型 token。流程：待翻文本写 `sources.json` → `prepare_any.py` 分批（哨兵 `ZZNLZZ` 代内部换行、每批 ≤1000 字符）→ 有头 Edge（`--remote-debugging-port=9222` + Bing translator）→ `translate.mjs`（CDP 灌入/读回、行数与占位符校验）→ 检查 `results_0.json` → 写回词典。
+
+- 第 1 轮 25 条：`kernel {n}` 被 Bing 原样返回，手工改成"内核 {n}"。
+- 第 2 轮 26 条（动态步骤消息 + kernel note）：`{n}`/`{p}`/`{s}` 占位符和 `<span>` markup **Bing 都能原样保留**，无需哨兵保护；`files` 被译成"文件们"，手工改成"文件"。
+
+每轮复用同一个 `edge-profile`，翻译完用 PowerShell 按命令行含 `9222` + `cubic_fedora` 关掉 Edge 调试实例。旧轮次的 `sources.json` 备份成 `sources_roundN.json` 再覆盖。
 
 ---
 
@@ -312,6 +382,7 @@ python -m py_compile usr/share/cubic-fedora/cubic/pages/prepare_page.py
 | `==> ERROR: Could not resolve all dependencies.`（加 `-> rsync` / `squashfs-tools` / `libisoburn` / `rpm`） | makepkg 默认校验 depends，容器没装运行时依赖 | source PKGBUILD 后用 `pacman -S --needed` 装依赖；以 builder 用户跑 makepkg | [A2](#a2-arch-makepkg-默认校验-depends) |
 | `File name too long`（Linux checkout `usr/bin/cubic-fedora`） | 该文件曾以 git 模式 `120000` 提交，blob 是启动脚本内容 | checkout 前 `core.symlinks false` + 校验普通文件；彻底修复按 README 的 git 命令 | [A1](#a1-usrbincubic-fedora-曾被误提交为-symlink) |
 | `error: cannot open Packages database in .../var/lib/rpm` | rpmdb 实际在 `lib/sysimage/rpm`（真实目录），`rpm --root` 找不到 | 4 路径 × 3 写法的 `--dbpath` 候选查询，共 13 次 | [B](#b-fedora-系-rpmdb-路径坑本机最大一处) |
+| 能读到 1697 行但解析出 0 个包、警告"未找到 rpmdb" | `query_format` 用字面 `\\t`，rpm 6 不展开，输出字面量被按真 tab 的解析器全跳过 | 改用真 tab/换行 `chr(9)`/`chr(10)`，解析器兼容字面 `\\t`；dbpath 用 `/usr/lib/sysimage/rpm` | [B5](#b5-真正的根因queryformat-的字面-t-让-1697-个包全被跳过rpm-6) |
 | `Error. Number of installed packages found 0` 且流程卡住 | 警告分支落入后续 `else` 被覆盖成 ERROR | 重构 `if / elif`，软警告不阻断，仅移除列表为空 | [B4](#b4-重构过程中踩的三个回归坑) |
 | 包名全是 `%{NAME}` | `query_format` 误写 `%%{NAME}`，作为 `%s` 参数不会还原 | 改为单百分号 `%{NAME}` | [B4](#b4-重构过程中踩的三个回归坑) |
 | 同一条 rpmdb 警告打印两遍 | helper 与调用处各打印一次 | 去掉 helper 里的打印 | [B4](#b4-重构过程中踩的三个回归坑) |

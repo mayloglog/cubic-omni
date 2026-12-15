@@ -1,0 +1,114 @@
+#!/bin/bash
+
+########################################################################
+# remove-packages
+########################################################################
+# Remove selected packages from a Fedora family live root file system.
+#
+# Pure live disks (they do not contain the Anaconda installer) have no
+# installation phase in which a Kickstart "%packages -pkg" exclusion could
+# be applied. For those disks Cubic removes the selected packages directly
+# from the custom root with dnf during Generate, before the root is
+# compressed into the new squashfs image.
+#
+# Usage:
+#   remove-packages <chroot-directory> <package> [<package> ...]
+#
+# The list is read from a file when the only argument after the root is a
+# path prefixed with '@':  remove-packages <root> @<list-file>
+# Lines in the list may be plain package names or Kickstart "-<package>"
+# entries; "%packages"/"%end"/comments and blank lines are ignored.
+
+set -u
+
+program=${0}
+root_directory=${1:-}
+shift 1
+
+if [[ -z "${root_directory}" ]]; then
+    echo "Usage: ${program} <chroot-directory> <package> [<package> ...]" >&2
+    exit 2
+fi
+
+if [[ ! -d "${root_directory}" ]]; then
+    echo "Error. The custom root directory does not exist: ${root_directory}" >&2
+    exit 1
+fi
+
+packages=()
+
+# Expand an @<list-file> argument into package names.
+if [[ $# -eq 1 && "${1}" == @* ]]; then
+    list_file=${1#@}
+    if [[ ! -f "${list_file}" ]]; then
+        echo "Error. The package list file does not exist: ${list_file}" >&2
+        exit 1
+    fi
+    while IFS= read -r line || [[ -n "${line}" ]]; do
+        # Strip CR (in case the file was edited on Windows).
+        line=${line%$'\r'}
+        # Trim leading/trailing whitespace.
+        line="${line#"${line%%[![:space:]]*}"}"
+        line="${line%"${line##*[![:space:]]}"}"
+        [[ -z "${line}" || "${line}" == \#* || "${line}" == %* ]] && continue
+        [[ "${line}" == - ]] && continue
+        line=${line#-}
+        [[ -n "${line}" ]] && packages+=("${line}")
+    done < "${list_file}"
+else
+    packages=("$@")
+fi
+
+if [[ ${#packages[@]} -eq 0 ]]; then
+    echo "No packages selected for removal."
+    exit 0
+fi
+
+# Locate dnf inside the chroot.
+dnf_in_root=""
+for candidate in /usr/bin/dnf /usr/bin/dnf5 /bin/dnf; do
+    if [[ -x "${root_directory}${candidate}" ]]; then
+        dnf_in_root=${candidate}
+        break
+    fi
+done
+
+if [[ -z "${dnf_in_root}" ]]; then
+    echo "Error. dnf is not installed in the chroot; cannot remove packages." >&2
+    exit 1
+fi
+
+# Fedora hosts with SELinux enforcing can block writes inside the container.
+original_selinux_mode=""
+if command -v getenforce >/dev/null 2>&1; then
+    original_selinux_mode=$(getenforce 2>/dev/null || true)
+    if [[ "${original_selinux_mode}" == "Enforcing" ]]; then
+        setenforce 0 2>/dev/null || true
+    fi
+fi
+restore_selinux() {
+    if [[ "${original_selinux_mode}" == "Enforcing" ]]; then
+        setenforce 1 2>/dev/null || true
+    fi
+}
+trap restore_selinux EXIT
+
+echo "Removing ${#packages[@]} package(s) from the live root: ${packages[*]}"
+
+# dnf remove is offline-safe: it resolves against the local rpm database and
+# installed packages, without contacting repositories. --assumeno is not used
+# because this is the apply step. Pass all packages in one transaction so
+# dependencies are resolved together.
+if ! systemd-nspawn                          \
+        --quiet                             \
+        --register=no                       \
+        --directory="${root_directory}"     \
+        -- "${dnf_in_root}" remove -y        \
+        --setopt=install_weak_deps=False     \
+        "${packages[@]}"; then
+    echo "Error. dnf failed while removing packages from the chroot." >&2
+    exit 1
+fi
+
+echo "Package removal from the live root completed."
+exit 0

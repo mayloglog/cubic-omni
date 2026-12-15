@@ -53,9 +53,11 @@ from cubic.constants import SLEEP_0125_MS, SLEEP_0250_MS, SLEEP_0500_MS, SLEEP_1
 from cubic.utilities import constructor
 from cubic.utilities import displayer
 from cubic.utilities import file_utilities
+from cubic.utilities import i18n
 from cubic.utilities import iso_utilities
 from cubic.utilities import logger
 from cubic.utilities import model
+from cubic.utilities import package_removal
 from cubic.utilities.processor import execute_synchronous, execute_asynchronous
 
 ########################################################################
@@ -205,10 +207,10 @@ def enter(action, old_page=None):
             logger.log_value('Number of valid boot kernels found', total_count)
             logger.log_value('Number of valid ISO boot kernels found', iso_count)
             logger.log_value('Number of valid chroot boot kernels found', chroot_count)
-            add_message_to_boot_kernels_box(
-                f'{os.linesep}Found {iso_count} ISO kernel(s) and {chroot_count} chroot kernel(s). '
-                f'The default source is {model.kernel_source}; change it on the Options page, Kernel tab.'
-            )
+            add_message_to_boot_kernels_box(os.linesep + i18n.tr_template(
+                'Found {n} ISO kernel(s) and {p} chroot kernel(s). '
+                'The default source is {s}; change it on the Options page, Kernel tab.',
+                n=iso_count, p=chroot_count, s=model.kernel_source))
         else:
             displayer.update_status('prepare_page__boot_kernels', ERROR)
             logger.log_value('Error. Number of valid boot kernels found', 0)
@@ -264,21 +266,20 @@ def enter(action, old_page=None):
         displayer.update_status('prepare_page__package_manifest_1', PROCESSING)
         time.sleep(SLEEP_0500_MS)
 
-        if model.layout.standard_remove_file_name:
-            # If the file path does not exist, the packages list will be
-            # empty.
-            file_path = os.path.join(model.project.custom_disk_directory, \
-                                    model.layout.squashfs_directory, \
-                                    model.layout.standard_remove_file_name)
-            removable_packages_list = file_utilities.read_lines(file_path)
-        else:
-            removable_packages_list = []
+        # Debian family disks read filesystem.manifest-remove from the
+        # squashfs directory. Fedora family disks have no such installer
+        # manifest; their selections are stored in a Kickstart exclusion
+        # snippet at the root of the custom disk (read_removable_packages
+        # transparently parses both formats). If the file does not exist,
+        # the packages list is empty.
+        removable_packages_list = package_removal.read_removable_packages(
+            package_removal.get_removal_file_path('standard'))
         count = populate_package_details_list_for_standard_install(model.package_details_list, removable_packages_list)
         logger.log_value('Number of installed packages matching standard install list', count)
         number_text = constructor.number_as_text(count)
         plural_text = constructor.get_plural('package', 'packages', count)
         message = f'Identified {number_text} {plural_text} for removal during a standard install.'
-        status = OK if model.layout.standard_remove_file_name else OPTIONAL
+        status = OK if package_removal.is_supported('standard') else OPTIONAL
         displayer.update_label('prepare_page__package_manifest_1_message', message, False)
         displayer.update_status('prepare_page__package_manifest_1', status)
         time.sleep(SLEEP_0500_MS)
@@ -291,14 +292,9 @@ def enter(action, old_page=None):
         displayer.update_status('prepare_page__package_manifest_2', PROCESSING)
         time.sleep(SLEEP_0500_MS)
 
-        if model.layout.minimal_remove_file_name:
-            # If the file path does not exist, the packages list will be empty.
-            file_path = os.path.join(model.project.custom_disk_directory, \
-                                    model.layout.squashfs_directory, \
-                                    model.layout.minimal_remove_file_name)
-            removable_packages_list = file_utilities.read_lines(file_path)
-        else:
-            removable_packages_list = []
+        # See the standard install block above for the two file formats.
+        removable_packages_list = package_removal.read_removable_packages(
+            package_removal.get_removal_file_path('minimal'))
         count = populate_package_details_list_for_minimal_install(model.package_details_list, removable_packages_list)
         logger.log_value('Number of installed packages matching minimal install list', count)
         number_text = constructor.number_as_text(count)
@@ -331,7 +327,7 @@ def enter(action, old_page=None):
         # Determine if the Packages page should be skipped.
         # --------------------------------------------------------------
 
-        if model.layout.standard_remove_file_name:
+        if package_removal.is_supported('standard'):
             # Show the Packages page.
             logger.log_value('Show the Packages page?', 'Yes')
             return 'next'
@@ -425,8 +421,31 @@ def on_size_allocate__prepare_page__boot_kernels_view_port(widget, event, data=N
 ########################################################################
 
 
+# Number words and singular/plural nouns used inside the "Found ... file"
+# progress messages. They are translated locally instead of via the shared
+# dictionary, because generic words such as "file" would collide with UI
+# labels and pollute the reverse (Chinese -> English) translation table.
+_NUMBER_WORDS_ZH = {
+    'one': '一', 'two': '两', 'three': '三', 'four': '四', 'five': '五',
+    'six': '六', 'seven': '七', 'eight': '八', 'nine': '九', 'ten': '十',
+}
+_NOUN_WORDS_ZH = {'file': '文件', 'files': '文件'}
+
+
+def _localize_count_parts(number_text, plural_text):
+    """Localize the number word and noun used in a progress message."""
+    if i18n.active:
+        number_text = _NUMBER_WORDS_ZH.get(number_text, number_text)
+        plural_text = _NOUN_WORDS_ZH.get(plural_text, plural_text)
+    return number_text, plural_text
+
+
 def add_message_to_boot_kernels_box(message):
-    displayer.insert_box_label('prepare_page__boot_kernels_box', message, 0.50)
+    # These progress messages are created at run time, so they miss the
+    # translate_widgets() pass that runs when the language is toggled.
+    # Static messages are handled by tr(); dynamic ones are translated at
+    # their call sites with tr_template() before being passed here.
+    displayer.insert_box_label('prepare_page__boot_kernels_box', i18n.tr(message), 0.50)
     time.sleep(SLEEP_0125_MS)
 
 
@@ -507,9 +526,9 @@ def _annotate_kernel_source(kernel_details_list, source):
     """
 
     if source == 'iso':
-        note = 'This kernel is provided by the original ISO (boot loader files).'
+        note = i18n.tr('This kernel is provided by the original ISO (boot loader files).')
     else:
-        note = 'This kernel is installed in the <span font_family="monospace">/boot</span> directory of the customized Linux file system (chroot).'
+        note = i18n.tr('This kernel is installed in the <span font_family="monospace">/boot</span> directory of the customized Linux file system (chroot).')
     for kernel_details in kernel_details_list:
         kernel_details['source'] = source
         kernel_details['note'] = (note + ' ' + kernel_details['note']).strip()
@@ -828,7 +847,7 @@ def _update_kernel_details_list(kernel_details_list):
         version_name = kernel_details['version_name']
         if current_kernel_version_name == version_name:
             if note: note += ' '  # os.linesep
-            note += f'You are currently running kernel version {current_kernel_version_name}.'
+            note += i18n.tr_template('You are currently running kernel version {n}.', n=current_kernel_version_name)
         # if index == 0:
         #     if note: note += ' '  # os.linesep
         #     note += 'This is the newest kernel version available to bootstrap the customized disk.'
@@ -837,15 +856,15 @@ def _update_kernel_details_list(kernel_details_list):
                        os.path.realpath(directory).startswith(iso_mount_point + os.path.sep))
         if is_from_iso:
             if note: note += ' '  # os.linesep
-            note += 'This kernel is used to bootstrap the original disk.'
+            note += i18n.tr('This kernel is used to bootstrap the original disk.')
             if len(kernel_details_list) > 1:
                 if note: note += ' '  # os.linesep
-                note += 'Select this kernel if you are unable to boot the disk using other kernel versions.'
+                note += i18n.tr('Select this kernel if you are unable to boot the disk using other kernel versions.')
             if model.layout.install_sources_file_name:
                 # If Subiquity is used, select the original kernel.
                 # Added for Cubic 2023.03.78 to support Ubuntu 23.04.
                 if note: note += ' '  # os.linesep
-                note += 'Use this kernel to bootstrap Fedora Server or Desktop disks.'
+                note += i18n.tr('Use this kernel to bootstrap Fedora Server or Desktop disks.')
                 # Set the selected index for the the original disk kernel.
                 selected_index = index
             # if is_server_image()
@@ -855,11 +874,14 @@ def _update_kernel_details_list(kernel_details_list):
             #     selected_index = index
         else:
             if note: note += ' '  # os.linesep
-            note += 'This kernel is installed in the <span font_family="monospace">/boot</span> directory of the Linux file system and can be used to bootstrap the customized disk.'
+            note += i18n.tr('This kernel is installed in the <span font_family="monospace">/boot</span> directory of the Linux file system and can be used to bootstrap the customized disk.')
         new_vmlinuz_file_name = kernel_details['new_vmlinuz_file_name']
         new_initrd_file_name = kernel_details['new_initrd_file_name']
         if note: note += ' '  # os.linesep
-        note += f'Reference these files as <span font_family="monospace">{new_vmlinuz_file_name}</span> and <span font_family="monospace">{new_initrd_file_name}</span> in the disk boot configurations.'
+        note += i18n.tr_template(
+            'Reference these files as <span font_family="monospace">{n}</span> and '
+            '<span font_family="monospace">{p}</span> in the disk boot configurations.',
+            n=new_vmlinuz_file_name, p=new_initrd_file_name)
         kernel_details['note'] = note
 
     # Set the selected kernel based on the selected index.
@@ -955,7 +977,7 @@ def update_vmlinuz_details_list(directory, details_list):
     logger.log_value('▹ Search directory', directory)
 
     relative_directory = os.path.relpath(directory, model.project.directory)
-    add_message_to_boot_kernels_box(f'Search for vmlinuz files in {relative_directory}')
+    add_message_to_boot_kernels_box(i18n.tr_template('Search for vmlinuz files in {n}', n=relative_directory))
 
     file_paths = []
 
@@ -1013,7 +1035,9 @@ def update_vmlinuz_details_list(directory, details_list):
     logger.log_value('▹ Number of vmlinuz files found', count)
     number_text = constructor.number_as_text(count)
     plural_text = constructor.get_plural('file', 'files', count)
-    add_message_to_boot_kernels_box(f'Found {number_text} vmlinuz {plural_text}')
+    localized_number, localized_noun = _localize_count_parts(number_text, plural_text)
+    add_message_to_boot_kernels_box(i18n.tr_template(
+        'Found {n} vmlinuz {p}', n=localized_number, p=localized_noun))
     time.sleep(SLEEP_0250_MS)
 
     for index, file_path in enumerate(file_paths):
@@ -1112,7 +1136,7 @@ def get_vmlinuz_version_name(file_path):
     # logger.log_value('Get vmlinuz version', file_path)
     # relative_file_path = os.path.relpath(file_path, model.project.directory)
     file_name = os.path.basename(file_path)
-    add_message_to_boot_kernels_box(f'Identify version for {file_name}')
+    add_message_to_boot_kernels_box(i18n.tr_template('Identify version for {n}', n=file_name))
 
     version_name = (
         _get_vmlinuz_version_name_from_file_name(file_path) or _get_vmlinuz_version_name_from_file_type(file_path)
@@ -1236,7 +1260,7 @@ def update_initrd_details_list(directory, details_list):
     logger.log_value('▹ Search directory', directory)
 
     relative_directory = os.path.relpath(directory, model.project.directory)
-    add_message_to_boot_kernels_box(f'Search for initrd files in {relative_directory}')
+    add_message_to_boot_kernels_box(i18n.tr_template('Search for initrd files in {n}', n=relative_directory))
 
     file_paths = []
 
@@ -1293,7 +1317,9 @@ def update_initrd_details_list(directory, details_list):
     logger.log_value('▹ Number of initrd files found', count)
     number_text = constructor.number_as_text(count)
     plural_text = constructor.get_plural('file', 'files', count)
-    add_message_to_boot_kernels_box(f'Found {number_text} initrd {plural_text}')
+    localized_number, localized_noun = _localize_count_parts(number_text, plural_text)
+    add_message_to_boot_kernels_box(i18n.tr_template(
+        'Found {n} initrd {p}', n=localized_number, p=localized_noun))
     time.sleep(SLEEP_0250_MS)
 
     for index, file_path in enumerate(file_paths):
@@ -1335,7 +1361,7 @@ def get_initrd_compression_format(file_path):
     # logger.log_value('Get initrd compression format', file_path)
 
     file_name = os.path.basename(file_path)
-    add_message_to_boot_kernels_box(f'Identify correct compression format for {file_name}')
+    add_message_to_boot_kernels_box(i18n.tr_template('Identify correct compression format for {n}', n=file_name))
 
     compression_format = (_get_initrd_compression_format_from_file_type(file_path) or _get_initrd_compression_format_from_file_contents(file_path))
 
@@ -1462,7 +1488,7 @@ def get_initrd_version_name(file_path):
     # relative_file_path = os.path.relpath(file_path, model.project.directory)
     # add_message_to_boot_kernels_box(f'▹ Processing .../{relative_file_path}')
     file_name = os.path.basename(file_path)
-    add_message_to_boot_kernels_box(f'Identify version for {file_name}')
+    add_message_to_boot_kernels_box(i18n.tr_template('Identify version for {n}', n=file_name))
 
     version_name = (
         _get_initrd_version_name_from_file_name(file_path) or _get_initrd_version_name_from_file_contents(file_path)
@@ -1717,19 +1743,28 @@ def _create_rpm_package_details_list(root_directory):
         logger.log_value('Error', package_query_message)
         return []
 
-    # The "%{NAME}" and "%{VERSION}" query formats are separated by a tab
-    # character, to match the Debian family package details format.
+    # The "%{NAME}" and "%{VERSION}" query formats are separated by a real
+    # tab character, to match the Debian family package details format.
+    # Use actual TAB/LF characters (not the two-character "\t"/"\n"
+    # escapes): rpm 6 does not expand backslash escapes in --qf, so a
+    # literal backslash-t would be emitted verbatim and the parser below
+    # (which splits on a real tab) would skip every package row.
     # This string is passed as an argument to a %-formatted command below,
     # so use single percent signs here (rpm itself needs "%{NAME}").
-    query_format = '%{NAME}\\t%{VERSION}\\n'
+    query_format = '%{NAME}' + chr(9) + '%{VERSION}' + chr(10)
 
     # Different rpm versions interpret --dbpath either relative to --root,
     # as an absolute path inside the target root, or as a host path. Try
     # all three forms so the query works on old and new Fedora layouts.
     db_paths = [(None, 'default rpm database')]
     for relative_path in ('usr/lib/sysimage/rpm', 'lib/sysimage/rpm', 'var/lib/rpm', 'usr/share/rpm'):
-        db_paths.append((relative_path, relative_path))
+        # rpm 6 rejects --dbpath values that do not start with '/', and
+        # interprets an absolute --dbpath as inside --root (so an absolute
+        # host path would be wrongly appended to the root). Try the
+        # root-relative absolute form first, then the legacy relative form,
+        # then the host-absolute form for older rpm builds.
         db_paths.append(('/' + relative_path, '/' + relative_path))
+        db_paths.append((relative_path, relative_path))
         host_path = os.path.join(root_directory, relative_path)
         db_paths.append((host_path, host_path))
 
@@ -1765,6 +1800,7 @@ def _create_rpm_package_details_list(root_directory):
         package_details_list = _parse_rpm_query_result(result, log_skipped=False)
         if package_details_list:
             logger.log_value('RPM database found at', location)
+            logger.log_value('Number of installed packages found', len(package_details_list))
             return package_details_list
 
     logger.log_value('RPM database queries attempted', len(db_paths))
@@ -1796,9 +1832,15 @@ def _parse_rpm_query_result(result, log_skipped=True):
 
     if result:
         for package in result.splitlines():
-            if not package or '\t' not in package:
-                if package:
-                    skipped_lines.append(package)
+            if not package:
+                continue
+            # rpm may emit a literal backslash-t instead of a real tab (seen
+            # with rpm 6 when the query format was passed through a shell).
+            # Normalize both forms to a real tab before splitting.
+            if '\t' not in package and '\\t' in package:
+                package = package.replace('\\t', '\t', 1)
+            if '\t' not in package:
+                skipped_lines.append(package)
                 continue
             package_name, package_version = package.split('\t', 1)
 
@@ -2056,8 +2098,10 @@ def validate_page():
     Determine if the Packages page should be skipped.
     """
 
-    # Show the Packages page if the installer requires it.
-    if model.layout.standard_remove_file_name:
+    # Show the Packages page if the installer requires it (Debian family)
+    # or if this is a Fedora family disk, where package removal is applied
+    # by Cubic itself (Kickstart exclusion or dnf remove during Generate).
+    if package_removal.is_supported('standard'):
         # Show the Packages page.
         logger.log_value('Show the Packages page?', 'Yes')
         displayer.reset_buttons(

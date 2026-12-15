@@ -1,3 +1,16 @@
+cubic-fedora (2026.12.29-fedora1) noble; urgency=low
+
+  * Fedora family disks now support the package removal list on the Packages
+    page. Previously Fedora disks always showed "no packages" because the
+    Debian installer manifest is absent and the Packages page was skipped.
+  * Selections are stored in a Kickstart exclusion snippet. On Anaconda-based
+    disks they are applied during installation; on pure live disks (no
+    Anaconda) Generate applies them directly to the live root with dnf remove
+    before compression.
+  * Fixed the "Identified no packages" message for Fedora family disks.
+
+ -- Fedora Edition <fedora@example.com>  Tue, 15 Dec 2026 17:40:00 +0800
+
 cubic-fedora (2026.12.28-fedora1) noble; urgency=low
 
   * Live initramfs protection now applies to every disk whose boot

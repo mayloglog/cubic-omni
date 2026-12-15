@@ -31,7 +31,7 @@ Other adaptations:
 - Boot directory probing supports `images/pxeboot`, `isolinux` and `boot`; kernel file names support `vmlinuz0`, `vmlinuz-*`, `initrd0.img` and `initramfs-*`
 - Kernel version parsing is compatible with Fedora suffixes (for example `6.12.4-300.fc45.x86_64`); the complete release is preserved so that dracut finds the matching `/lib/modules` directory
 - Package list queries use `rpm --root` (Fedora family) or `dpkg-query` (Debian family), depending on the detected family
-- The package page removal list emits Kickstart exclusion snippets (`%packages -pkg`) for the Fedora family
+- The Packages page works for Fedora family disks too (it is no longer skipped just because the Debian installer manifest is absent). The package removal list is stored as a Kickstart exclusion snippet (`%packages -pkg`): on Anaconda-based disks it is applied during installation, while on pure live disks (no Anaconda) Generate applies it directly to the live root file system with `dnf remove` before compression
 - Boot parameters are corrected automatically during generation: SELinux enforcing mode is switched to permissive (`enforcing=0`, because a Debian host cannot keep the SELinux labels stored in the ext4 extended attributes and PID 1 would abort with "Permission denied"), and `rd.live.check` is removed to avoid false "media damaged" results. Both changes are idempotent and do not affect user-defined parameters
 - The media check MD5 (`implantisomd5`) is embedded again after generation: the default Fedora live boot entry is "Test this media" (`rd.live.check`), which relies on the checksum area embedded in the ISO; recompressing the content without updating the checksum makes the machine halt with a checksum error, so this version re-embeds it automatically
 - The volume label is corrected automatically during generation: the `root=live:CDLABEL/LABEL` labels actually referenced by the boot configurations are scanned and the custom label is aligned with them (the configuration embedded in the ESP image `efiboot.img` cannot be rewritten, so the configuration wins). This applies to every disk that boots through a live root, including dracut-based Debian family images; disks without a live root keep the original label
@@ -254,7 +254,7 @@ Cubic 原版仅支持 Debian 系（casper）布局。Fedora 的 Live 镜像使�
 - 引导目录探测支持 `images/pxeboot`、`isolinux`、`boot`，内核文件支持 `vmlinuz0`、`vmlinuz-*`、`initrd0.img`、`initramfs-*`
 - 内核版本号解析兼容 Fedora 后缀（如 `6.12.4-300.fc45.x86_64`），并保留完整发布号，使 dracut 能找到对应的 `/lib/modules` 目录
 - 软件包清单查询按家族使用 `rpm --root`（Fedora 系）或 `dpkg-query`（Debian 系）
-- 软件包页移除清单对 Fedora 系输出 Kickstart 排除片段（`%packages -pkg`）
+- 软件包页对 Fedora 系同样可用（不再因为缺少 Debian 安装器清单而被跳过）。移除清单保存为 Kickstart 排除片段（`%packages -pkg`）：带 Anaconda 的安装盘在安装时生效；纯 live 系统盘（无 Anaconda）则在生成阶段用 `dnf remove` 直接从 live 根文件系统移除，再压缩
 - 生成时自动修正引导参数：SELinux 强制模式改为宽容（`enforcing=0`，Debian 宿主机无法保留 ext4 扩展属性中的 SELinux 标签，否则 PID1 因 Permission denied 中止）；自动移除 `rd.live.check` 避免误判媒体损坏；均幂等，不影响用户自定义参数
 - 生成后自动植入媒体检查 MD5（`implantisomd5`）：Fedora live 默认引导项是 "Test this media"（`rd.live.check`），依赖嵌入 ISO 的校验区；仅重新压缩内容而不更新校验会导致校验失败 halt，本版本自动生成后重新植入
 - 生成阶段自动纠正卷标：扫描引导配置中实际引用的 `root=live:CDLABEL/LABEL` 标签，将自定义卷标自动对齐（ESP 镜像 efiboot.img 内嵌的配置无法改写，因此以配置为准）。该处理覆盖所有通过 live root 启动的镜像（包括 dracut 驱动的 Debian 系镜像）；无 live root 的镜像保留原卷标

@@ -74,7 +74,12 @@ class KernelTab():
         # the handlers.
 
         file_path = os.path.join(model.application.directory, 'cubic', 'pages', 'kernel_tab.ui')
+        # This UI is loaded lazily, potentially after the user changed the
+        # display language. Translate the newly added widgets so they do
+        # not stay in English (see i18n.translate_new_objects()).
+        existing_objects = set(model.builder.get_objects())
         model.builder.add_from_file(file_path)
+        i18n.translate_new_objects(model.builder, existing_objects)
         model.builder.connect_signals({
             'on_toggled__kernel_tab__kernels_radio_button': self.on_toggled__kernel_tab__kernels_radio_button,
             'on_changed__kernel_tab__source_combo_box': self.on_changed__kernel_tab__source_combo_box,

@@ -302,3 +302,22 @@ Rebuilding the live initramfs for kernel {n} ... = 正在为内核 {n} 重建实
 Reused the existing compressed Linux file system. = 已重用现有压缩的 Linux 文件系统。
 Skipped. The existing boot files are reused. = 已跳过。现有的启动文件被重用。
 kernel {n} = 内核 {n}
+
+# ---- 补全：动态步骤消息与 kernel note（Bing 翻译，2026-12-15 round2）----
+Found {n} ISO kernel(s) and {p} chroot kernel(s). The default source is {s}; change it on the Options page, Kernel tab. = 找到 {n} 个 ISO 内核和 {p} 个 chroot 内核。默认源是 {s}；可以在选项页面的内核标签中更改。
+Found {n} initrd {p} = 找到{n}个 initrd {p}
+Found {n} vmlinuz {p} = 找到{n}个 vmlinuz {p}
+Identify correct compression format for {n} = 识别 {n} 的正确压缩格式
+Identify version for {n} = 识别 {n} 的版本
+Reference these files as <span font_family="monospace">{n}</span> and <span font_family="monospace">{p}</span> in the disk boot configurations. = 在磁盘启动配置中，将这些文件引用为 <span font_family="monospace">{n}</span> 和 <span font_family="monospace">{p}</span>。
+Search for initrd files in {n} = 在 {n} 中搜索 initrd 文件
+Search for vmlinuz files in {n} = 在 {n} 中搜索 vmlinuz 文件
+Select this kernel if you are unable to boot the disk using other kernel versions. = 如果无法使用其他内核版本启动磁盘，请选择此内核。
+This kernel is installed in the <span font_family="monospace">/boot</span> directory of the Linux file system and can be used to bootstrap the customized disk. = 此内核安装在 Linux 文件系统的 <span font_family="monospace">/boot</span> 目录中，可用于启动自定义磁盘。
+You are currently running kernel version {n}. = 您当前运行的内核版本是 {n}。
+Consolidated kernel files = 整合的内核文件
+To correct this issue, click the Back button and install missing Linux kernel packages on the Terminal page, or select the original disk image on the Project page. = 要解决此问题，请点击返回按钮，在终端页面安装缺失的 Linux 内核包，或在项目页面选择原始磁盘镜像。
+Error. No valid boot kernels were found. = 错误。未找到有效的启动内核。
+
+# ---- Fedora 包移除（2026-12-15）----
+Removing {n} selected package(s) from the live file system ... = 正在从 live 文件系统中移除 {n} 个选中的软件包 ...
