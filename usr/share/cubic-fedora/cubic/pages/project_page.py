@@ -80,6 +80,25 @@ status = None
 options = None
 custom_history = IsoFieldsHistory()
 
+# Distribution family choices offered on the Project page. The family is
+# an explicit user choice (no auto-detection). The order here defines the
+# combo box indices.
+DISTRO_FAMILIES = ('debian', 'fedora', 'arch')
+DISTRO_FAMILY_LABELS = {
+    'debian': 'Debian / Ubuntu',
+    'fedora': 'Fedora / RHEL',
+    'arch': 'Arch / Manjaro',
+}
+distro_family_combo_initialized = False
+
+
+def _distro_family_index(family):
+    """Return the combo index for a family value, defaulting to Debian."""
+    try:
+        return DISTRO_FAMILIES.index(family)
+    except (ValueError, TypeError):
+        return 0
+
 ########################################################################
 # Navigation Functions
 ########################################################################
@@ -834,12 +853,9 @@ def mount_original_iso(original_iso_file_path):
         # This ISO is already mounted.
         pass
 
-    # Detect the distribution family (Debian family or Fedora family),
-    # while the original disk image is mounted. The family is required
-    # by the custom fields initialization (the volume id), and it is
-    # detected again (and confirmed) during the analysis on the Extract
-    # page.
-    model.project.distro_family = iso_utilities.detect_distro_family(model.project.iso_mount_point)
+    # The distribution family is chosen explicitly by the user on the
+    # Project page (Debian / Fedora / Arch combo) and stored in the
+    # project configuration. It is intentionally NOT auto-detected.
 
 
 def selected_original_iso_file_path(original_iso_file_path):
@@ -1594,6 +1610,17 @@ def display_custom_fields(fields):
     displayer.activate_check_button('project_page__custom_update_os_release_check_button', fields.update_os_release.value)
     displayer.update_status('project_page__custom_update_os_release', fields.update_os_release.status)
 
+    # Distribution family combo. Populate once, then reflect the value
+    # stored in the model (loaded from the project configuration).
+    global distro_family_combo_initialized
+    distro_family_combo = model.builder.get_object('project_page__distro_family_combo')
+    if not distro_family_combo_initialized:
+        for family in DISTRO_FAMILIES:
+            distro_family_combo.append_text(DISTRO_FAMILY_LABELS[family])
+        distro_family_combo_initialized = True
+    distro_family_combo.set_active(_distro_family_index(model.project.distro_family))
+    displayer.update_status('project_page__distro_family', OK)
+
     # Unblock handlers.
     displayer.idle_add(unblock_custom_handlers)
 
@@ -1627,6 +1654,9 @@ def block_custom_handlers():
     check_button = model.builder.get_object('project_page__custom_update_os_release_check_button')
     check_button.handler_block_by_func(on_toggled__project_page__custom_update_os_release_check_button)
 
+    distro_family_combo = model.builder.get_object('project_page__distro_family_combo')
+    distro_family_combo.handler_block_by_func(on_changed__project_page__distro_family_combo)
+
 
 def unblock_custom_handlers():
     """
@@ -1656,6 +1686,9 @@ def unblock_custom_handlers():
 
     check_button = model.builder.get_object('project_page__custom_update_os_release_check_button')
     check_button.handler_unblock_by_func(on_toggled__project_page__custom_update_os_release_check_button)
+
+    distro_family_combo = model.builder.get_object('project_page__distro_family_combo')
+    distro_family_combo.handler_unblock_by_func(on_changed__project_page__distro_family_combo)
 
 
 ########################################################################
@@ -2008,6 +2041,28 @@ def on_toggled__project_page__custom_update_os_release_check_button(widget):
     # displayer.set_check_button_error('project_page__custom_update_os_release', is_error)
     # displayer.update_label('project_page__custom_update_os_release', custom.update_os_release.message, is_error)
 
+    validate_page()
+
+
+def on_changed__project_page__distro_family_combo(widget):
+    """Handle an explicit distribution family choice by the user."""
+
+    logger.log_label('Distribution family changed')
+
+    index = widget.get_active()
+    if index < 0 or index >= len(DISTRO_FAMILIES):
+        return
+    family = DISTRO_FAMILIES[index]
+    logger.log_value('The distribution family is', family)
+
+    model.project.distro_family = family
+
+    # Persist the choice immediately when a project configuration exists.
+    if getattr(model.project, 'configuration', None):
+        model.project.configuration.set('Project', 'distro_family', family)
+        model.project.configuration.save()
+
+    displayer.update_status('project_page__distro_family', OK)
     validate_page()
 
 

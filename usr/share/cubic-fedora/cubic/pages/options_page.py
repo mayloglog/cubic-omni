@@ -577,6 +577,14 @@ def setup_boot_tab():
         if os.path.isdir(file_path):
             root_file_paths.append('EFI/boot')
 
+    # Arch family (archiso) ISOs keep the isolinux configuration in
+    # "syslinux" and the kernel/initrd under "arch/boot/<arch>".
+    if model.project.distro_family == 'arch':
+        for relative_path in ('syslinux', 'arch/boot'):
+            file_path = os.path.join(model.project.custom_disk_directory, relative_path)
+            if os.path.isdir(file_path):
+                root_file_paths.append(relative_path)
+
     # Get the the boot configuration files. These are text files located
     # in the root file paths that contain the words vmlinuz and initrd.
     if not model.options.boot_configurations:
@@ -587,7 +595,7 @@ def setup_boot_tab():
         # the kernel and the initrd in other ways (for example, newer
         # releases with unified kernel images may not reference vmlinuz
         # at all), so a broader search pattern is used.
-        if model.project.distro_family == 'fedora':
+        if model.project.distro_family in ('fedora', 'arch'):
             command = rf'find {" ".join(root_file_paths)} -type f -exec grep -HiIl "linux.*vmlinuz\|kernel.*vmlinuz\|initrd" {{}} \;'
         else:
             command = rf'find {" ".join(root_file_paths)} -type f -exec grep -HiIl "linux.*vmlinuz\|kernel.*vmlinuz" {{}} \;'

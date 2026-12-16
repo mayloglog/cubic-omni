@@ -262,13 +262,13 @@ class BootTab(FilesTab):
                         logger.log_value('%d. Updated the boot path on line' % update_count, line_number)
                         # Get the current line because it has changed.
                         line = self.get_line_text(source_buffer, line_number)
-                    elif not has_subiquity and model.project.distro_family != 'fedora':
+                    elif not has_subiquity and model.project.distro_family not in ('fedora', 'arch'):
                         # If subiquity is not used and "boot=" is
                         # missing, add it. The "boot=" parameter is
                         # specific to the Casper module used by the
                         # Debian family; do not add it for the Fedora
-                        # family (Fedora, CentOS Stream, RHEL, etc.), which uses
-                        # the dracut dmsquash-live module instead.
+                        # family (dracut dmsquash-live) or the Arch family
+                        # (archiso, which uses "archisobasedir=" instead).
                         text = f' boot={squashfs_directory}'
                         text_iter_1, text_iter_2 = self.insert_text(source_buffer, text, line_number, text_iter_2.get_line_offset())
                         text_iter_1.forward_char()
@@ -312,15 +312,14 @@ class BootTab(FilesTab):
                         logger.log_value('%d. Updated the boot path on line' % update_count, line_number)
                         # Get the current line because it has changed.
                         line = self.get_line_text(source_buffer, line_number)
-                    elif not has_subiquity and model.project.distro_family != 'fedora' and not re.search(r'^\s*(?i:APPEND)\s+', self.get_line_text(source_buffer, line_number + 1)):
+                    elif not has_subiquity and model.project.distro_family not in ('fedora', 'arch') and not re.search(r'^\s*(?i:APPEND)\s+', self.get_line_text(source_buffer, line_number + 1)):
                         # If subiquity is not used and the next line
                         # does not start with "append" and "boot=" is
                         # missing from this line, add it. The "boot="
                         # parameter is specific to the Casper module
                         # used by the Debian family; do not add it for
-                        # the Fedora family (Fedora, CentOS Stream, RHEL, etc.),
-                        # which uses the dracut dmsquash-live module
-                        # instead.
+                        # the Fedora family (dracut dmsquash-live) or the
+                        # Arch family (archiso uses "archisobasedir=").
                         text = f' boot={squashfs_directory}'
                         text_iter_1, text_iter_2 = self.insert_text(source_buffer, text, line_number, text_iter_2.get_line_offset())
                         text_iter_1.forward_char()

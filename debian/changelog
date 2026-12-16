@@ -1,3 +1,17 @@
+cubic-fedora (2026.12.30-fedora1) noble; urgency=low
+
+  * Added Arch family (archiso) disk support: Arch Linux, Manjaro, and other
+    archiso-based ISOs can now be customized end to end. The distribution
+    family is chosen explicitly on the Project page (Debian / Fedora / Arch)
+    instead of being auto-detected.
+  * Arch flow: extract arch/x86_64/airootfs.sfs as the live root, edit it in
+    the chroot, and recompress it on Generate. Package removal uses pacman,
+    the kernel selector and boot configuration rewriting work like Fedora,
+    and airootfs.sha512 plus the archiso UUID marker are kept in sync with
+    the generated root file system and the chosen volume id.
+
+ -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 14:30:00 +0800
+
 cubic-fedora (2026.12.29-fedora1) noble; urgency=low
 
   * Fedora family disks now support the package removal list on the Packages

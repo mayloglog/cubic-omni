@@ -41,6 +41,7 @@
 import bz2
 import getpass
 import gzip
+import hashlib
 import locale
 import lzma
 import os
@@ -216,7 +217,7 @@ def enter(action, old_page=None):
         # fast mode (the existing squashfs image is reused) and for disks
         # that have an Anaconda installer (they use Kickstart exclusions).
         if not model.options.reuse_squashfs_image:
-            is_error, removal_message = _remove_fedora_packages_from_live_root()
+            is_error, removal_message = _remove_packages_from_live_root()
             if is_error: return  # Stay on this page.
             if removal_message:
                 logger.log_value('Package removal warning', removal_message)
@@ -999,24 +1000,24 @@ def _validate_live_initramfs(initrd_file_path, version_name, release_name):
     return False, message
 
 
-def _remove_fedora_packages_from_live_root():
+def _remove_packages_from_live_root():
     """
-    For Fedora family disks, apply the user's package removal selections
-    directly to the live root file system when the disk has no Anaconda
-    installer.
+    Apply the user's package removal selections directly to the live root
+    file system for Fedora and Arch family disks. Both are booted and used
+    as-is (no installation phase consumes the removal list), so the only
+    way to honour the selection is to remove packages inside the chroot
+    (dnf for Fedora, pacman for Arch) before the root is compressed into
+    the new squashfs image.
 
-    Anaconda-based disks consume the Kickstart "%packages -pkg" snippet
-    during installation, so their root file system is left untouched.
-    Pure live disks (the common Cubic-Fedora case) are booted and used as-is,
-    so the only way to honour the selection is to remove the packages
-    with dnf inside the chroot, before the root is compressed into the new
-    squashfs image.
+    Anaconda-based Fedora disks are an exception: they consume the
+    Kickstart "%packages -pkg" snippet during installation, so their root
+    file system is left untouched.
 
     Returns:
     (is_error, message)
     """
-    if not package_removal.is_fedora():
-        logger.log_value('Skip package removal. Not a Fedora family disk', model.project.distro_family)
+    if not (package_removal.is_fedora() or package_removal.is_arch()):
+        logger.log_value('Skip package removal. Not a Fedora or Arch family disk', model.project.distro_family)
         return False, None
 
     removal_file_path = package_removal.get_removal_file_path('standard')
@@ -1034,11 +1035,16 @@ def _remove_fedora_packages_from_live_root():
             len(packages))
         return False, None
 
-    if not package_removal.dnf_available(root_directory):
+    # Select the package manager available inside the chroot.
+    if package_removal.dnf_available(root_directory):
+        manager_name = 'dnf'
+    elif package_removal.pacman_available(root_directory):
+        manager_name = 'pacman'
+    else:
         message = (
             'Warning. Unable to remove selected packages from the live root: '
-            'dnf is not installed in the chroot. The generated disk will '
-            'contain the original package set.')
+            'neither dnf nor pacman is installed in the chroot. The generated '
+            'disk will contain the original package set.')
         logger.log_value('Warning', message)
         # Non-fatal: the disk is still usable, only the removals are skipped.
         return False, message
@@ -1875,6 +1881,20 @@ def update_disk_and_installer_info():
     is_error = _correct_live_boot_parameters()
     if is_error: return is_error
 
+    # Arch family: regenerate the airootfs sha512 checksum and, when the
+    # volume id changed, synchronise the archiso UUID marker file and the
+    # "archisosearchuuid=" references in the boot configurations. Both are
+    # best-effort; failures are logged without aborting generation.
+    if model.project.distro_family == 'arch':
+        try:
+            _update_archiso_checksum()
+        except Exception as exception:
+            logger.log_value('Warning. Unable to update the archiso sha512 checksum', exception)
+        try:
+            _update_archiso_boot_identity()
+        except Exception as exception:
+            logger.log_value('Warning. Unable to update the archiso boot identity', exception)
+
     # Correct the SELinux boot parameters and remove the media check
     # boot parameter (Fedora family). These are best-effort; the disk
     # image is generated even when the corrections fail.
@@ -2088,7 +2108,7 @@ def _auto_correct_live_root_label():
     # Scan the configurations of the custom disk for live root device
     # label references.
     label_references = {}
-    for root_directory in ('boot', 'EFI', 'isolinux', 'images'):
+    for root_directory in ('boot', 'EFI', 'isolinux', 'images', 'syslinux'):
         directory_path = os.path.join(model.project.custom_disk_directory, root_directory)
         if not os.path.isdir(directory_path): continue
         for dir_path, dir_names, file_names in os.walk(directory_path):
@@ -2126,6 +2146,99 @@ def _auto_correct_live_root_label():
         logger.log_value('The custom volume id already matches the boot configuration label', config_label)
 
 
+def _update_archiso_checksum():
+    """
+    Regenerate the airootfs sha512 checksum file after the root file
+    system has been recompressed. archiso verifies this checksum at boot;
+    a stale value (from the original ISO) makes the disk fail to start.
+    The file has the form "<hex hash>  airootfs.sfs".
+    """
+    squashfs_directory = model.layout.squashfs_directory
+    squashfs_name = model.layout.squashfs_file_name
+    checksum_name = model.layout.airootfs_sha512_file_name or 'airootfs.sha512'
+    disk_directory = model.project.custom_disk_directory
+
+    squashfs_path = os.path.join(disk_directory, squashfs_directory, squashfs_name)
+    checksum_path = os.path.join(disk_directory, squashfs_directory, checksum_name)
+    if not os.path.isfile(squashfs_path):
+        logger.log_value('Skip archiso checksum. Root squashfs not found', squashfs_path)
+        return
+
+    sha512 = hashlib.sha512()
+    with open(squashfs_path, 'rb') as squashfs_file:
+        for chunk in iter(lambda: squashfs_file.read(2 ** 20), b''):
+            sha512.update(chunk)
+    digest = sha512.hexdigest()
+    with open(checksum_path, 'w') as checksum_file:
+        checksum_file.write(f'{digest}  {os.path.basename(squashfs_name)}\n')
+    logger.log_value('Updated the archiso sha512 checksum', f'{digest}  {squashfs_name}')
+
+
+def _update_archiso_boot_identity():
+    """
+    Synchronise the archiso UUID marker with the (possibly changed) custom
+    volume id. archiso locates the root device through
+    "archisosearchuuid=<uuid>" plus a "<uuid>.uuid" marker file under the
+    boot directory. When the user changes the ISO volume id, rename the
+    marker file and rewrite the "archisosearchuuid=" references in the
+    boot configurations so the disk still finds its root file system.
+    """
+    disk_directory = model.project.custom_disk_directory
+    boot_directory = os.path.join(disk_directory, 'boot')
+    # archiso searches for a "<uuid>.uuid" marker whose name must be a
+    # simple token. Sanitize the volume id (spaces -> '-') to keep it usable
+    # as a file name and as an "archisosearchuuid=" value.
+    new_uuid = re.sub(r'[^A-Za-z0-9._+-]', '-', (model.custom.iso_volume_id or '').strip())
+    if not new_uuid:
+        logger.log_value('Skip archiso boot identity. Empty volume id', model.custom.iso_volume_id)
+        return
+
+    # Find the current marker file and its uuid.
+    old_uuid = None
+    old_marker_path = None
+    current_name = model.layout.archiso_uuid_file_name
+    if current_name and os.path.isfile(os.path.join(boot_directory, current_name)):
+        old_uuid = current_name[:-len('.uuid')] if current_name.lower().endswith('.uuid') else current_name
+        old_marker_path = os.path.join(boot_directory, current_name)
+    else:
+        if os.path.isdir(boot_directory):
+            for file_name in os.listdir(boot_directory):
+                if file_name.lower().endswith('.uuid'):
+                    old_uuid = file_name[:-len('.uuid')]
+                    old_marker_path = os.path.join(boot_directory, file_name)
+                    break
+    if not old_marker_path or not old_uuid:
+        logger.log_value('Skip archiso boot identity. No uuid marker found', boot_directory)
+        return
+
+    if old_uuid == new_uuid:
+        logger.log_value('The archiso uuid already matches the volume id', new_uuid)
+        return
+
+    # Rewrite "archisosearchuuid=<old>" -> "<new>" in boot configs.
+    for config_path, text in _for_each_boot_configuration_file():
+        if 'archisosearchuuid' not in text.lower():
+            continue
+        updated = re.sub(
+            r'(archisosearchuuid=)("?)([^"\s]+)(\2)',
+            lambda m: f'{m.group(1)}{m.group(2)}{new_uuid}{m.group(4)}',
+            text, flags=re.IGNORECASE)
+        if updated != text:
+            with open(config_path, 'w') as config_file:
+                config_file.write(updated)
+            logger.log_value('Updated archisosearchuuid in', os.path.relpath(config_path, disk_directory))
+
+    # Rename the marker file to "<new_uuid>.uuid".
+    new_marker_path = os.path.join(boot_directory, f'{new_uuid}.uuid')
+    try:
+        if old_marker_path != new_marker_path:
+            shutil.move(old_marker_path, new_marker_path)
+        model.layout.archiso_uuid_file_name = f'{new_uuid}.uuid', True
+        logger.log_value('Renamed the archiso uuid marker', f'{old_uuid} to {new_uuid}')
+    except OSError as exception:
+        logger.log_value('Warning. Unable to rename the archiso uuid marker', exception)
+
+
 def _correct_live_boot_parameters():
     """
     Correct the live media boot parameters for the distribution family
@@ -2159,7 +2272,7 @@ def _for_each_boot_configuration_file():
 
     Yields the path and the content of each configuration file (a file
     with the ".cfg" or ".conf" extension) located in the boot
-    directories (boot, EFI, isolinux, images) of the custom disk.
+    directories (boot, EFI, isolinux, images, syslinux) of the custom disk.
 
     Arguments:
     : None
@@ -2171,7 +2284,7 @@ def _for_each_boot_configuration_file():
         The content of the configuration file.
     """
 
-    for root_directory in ('boot', 'EFI', 'isolinux', 'images'):
+    for root_directory in ('boot', 'EFI', 'isolinux', 'images', 'syslinux'):
         directory_path = os.path.join(model.project.custom_disk_directory, root_directory)
         if not os.path.isdir(directory_path): continue
         for dir_path, dir_names, file_names in os.walk(directory_path):

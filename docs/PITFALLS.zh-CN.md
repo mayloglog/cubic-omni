@@ -31,6 +31,7 @@
 | `%%{NAME}` 假包名、警告后又报 0 包、警告打印两遍 | 重构回归 | [B4](#b4-重构过程中踩的三个回归坑) |
 | 读到 1697 行却解析出 0 包、rpm 6 输出字面 `\t` | 分隔符转义 | [B5](#b5-真正的根因queryformat-的字面-t-让-1697-个包全被跳过rpm-6) |
 | Fedora 显示 "no packages for removal"、Packages 页不出现 | 包移除功能缺失 | [B6](#b6-identified-no-packages-for-removal-与-fedora-包移除功能缺失2026-12-15) |
+| 定制 Arch/Manjaro ISO、家族不靠猜而由用户选 | Arch 家族支持 | [B7](#b7-arch-系archiso-iso-支持与家族由用户选2026-12-16) |
 | 本机是 Windows，跑不了 `rpmbuild` / `makepkg` | 环境限制 | [C](#c-本机环境限制) |
 | 切了语言但很多文本还是英文（tooltip / 文件页消息 / 动态消息） | i18n 机制 | [H](#h-翻译选项加了但很多没翻译) |
 | 内核页/文件页标签全英文、带换行 label 不翻 | 延迟加载 UI / 跨行 label | [H1](#h1-四类有词条也不显示中文的机制坑2026-12-15-修复) |
@@ -211,6 +212,37 @@ rpm --root="/mnt/A2/fedora-mini/custom-root" --dbpath="/usr/lib/sysimage/rpm" -q
 - 判断 live 盘有没有 Anaconda 用 `has_anaconda()`（查 `usr/bin/anaconda`、`liveinst` 等），别靠 ISO 名字猜。
 
 实测（远程测试机）：`is_supported=True`、`has_anaconda=False`、`dnf_available=True`、`read_removable_packages()` 正确解析 ks 片段；`remove-packages` 脚本 stub 测试三种输入（@文件/直接参数/空列表）均正确；离线 chroot 里 `dnf remove --assumeno bash-completion` 能正常解析（未实际删除用户项目）。deb 升到 `2026.12.29-fedora1` 构建安装成功。**未在真实 Generate 流程里端到端删包**（会改用户项目，故未跑）。
+
+---
+
+## B7. Arch 系（archiso）ISO 支持与"家族由用户选"（2026-12-16）
+
+**新家族 `arch`**：Arch Linux / Manjaro / 其他 archiso 镜像。测试 ISO 是用户自建 `arch-mini` 项目产出的 Manjaro Base，卷标 `MANJARO_MINI`。
+
+**用户决策（动手前问清，不要猜）**：
+- 支持范围 = 全部对齐 Fedora（包移除 + 内核选择 + 引导更新）。
+- 卷标 = 允许改，且**卷标与 UUID 联动**（改卷标时同步 archiso 的 `<uuid>.uuid` 标记文件和 grub/syslinux 的 `archisosearchuuid=`）。
+- 内核 = 允许切换（接受"内核与 initramfs 版本可能不匹配"的风险）。
+- **家族来源 = 用户在 Project 页下拉框显式选择，彻底删除自动检测**（用户为降复杂度明确要求）。
+
+**archiso 布局（和 Debian/Fedora 都不同）**：
+- `arch/x86_64/airootfs.sfs`：xz 压缩的 squashfs，**直接就是 root 文件系统树**（走 Debian 式 tree 分支：unsquashfs 解包、mksquashfs 回压，无 mount、无嵌套 ext4）。
+- `arch/boot/x86_64/vmlinuz` + `initramfs.img`：固定名、无版本号（mkinitcpio），不像 Fedora 的 `vmlinuz-<version>`。
+- 引导参数：`archisobasedir=arch archisosearchuuid=<uuid>`；`boot/<uuid>.uuid` 是定位 rootfs 的标记文件（本例 `2026-12-16-03-29-17-00.uuid`）。
+- **致命坑**：`arch/x86_64/airootfs.sha512` 记录 rootfs 校验和，重压 squashfs 后**必须重算**，否则 archiso 启动校验失败进不去。
+
+**关键实现**：
+- `constants.py` 加 `DISTRO_FAMILY_ARCH='arch'`；`iso_utilities.detect_distro_family()` 退化为"返回 model 里用户选的值"（兼容桩），**所有调用点（project_page 挂载 ISO、extract_page 分析）已删除**——家族完全来自 Project 页 combo + 配置文件 `[Project] distro_family`。
+- `model.py`：casper 候补加 `arch/boot/x86_64`、squashfs_dir 加 `arch/x86_64`、squashfs_file 加 `airootfs.sfs`/`airootfs.img`；新增 Arch Section：`airootfs_sha512_file_name`、`archiso_uuid_file_name`（动态 set）、`arch_packages_remove_file_name='arch-packages-remove.txt'`。
+- `project_page.ui`：Custom Disk 区块加一行 `GtkComboBoxText`（`project_page__distro_family_combo`，选项 Debian/Fedora/Arch），rows 9→10，加进 GtkSizeGroup；py 里 `on_changed__...` handler 直接写 `model.project.distro_family` 并 `configuration.save()`（不走 fields/IsoFields，最简）。
+- `package_removal.py`：加 `is_arch()`/`uses_snippet_format()`（fedora+arch 都用 `-包名` 片段）；`get_removal_file_path()` 的 arch 分支必须像 fedora 一样放 **custom-disk 根目录**（曾误走 debian 的 squashfs 子目录分支，单测抓到）。
+- `prepare_page.py`：新增 `_create_pacman_package_details_list()`——离线读 `var/lib/pacman/local/*/desc` 的 `%NAME%`/`%VERSION%`（674 个包），无需 pacman 命令和网络；manifest 跳过分支改为 `in ('fedora','arch')`；initrd 扫描模式也加 arch。
+- `commands/remove-packages`：自动识别 chroot 里的 dnf 或 pacman；pacman 用 `pacman -R --noconfirm --nodeps`（离线安全、忽略依赖关系）。
+- `generate_page.py`：`_remove_fedora_packages_from_live_root()` 改名 `_remove_packages_from_live_root()`，覆盖 fedora+arch；新增 `_update_archiso_checksum()`（重算 sha512）、`_update_archiso_boot_identity()`（改卷标时重命名 uuid 标记 + 重写两处 `archisosearchuuid=`）；`_for_each_boot_configuration_file()` 扫描目录加 `syslinux`（Arch 的 isolinux.cfg 在此）。
+- `boot_tab.py`：补 `boot=` 参数的判断从 `!= 'fedora'` 改为 `not in ('fedora','arch')`——archiso 用 `archisobasedir=`，加 `boot=` 会破坏引导。
+- `options_page.py`：识别引导配置的扫描目录，Arch 额外加 `syslinux`（isolinux.cfg 在此）和 `arch/boot`；grep 模式用宽松版（含 initrd）。否则 ISO Boot 页/boot_tab 找不到 Arch 的两份引导配置。
+
+**验证（远程测试机）**：deb 升到 `2026.12.30-fedora1` 构建安装成功；已装代码验证：家族桩返回 arch、pacman 解析 674 包、sha512 计算与原 ISO 文件**完全一致**、layout 识别全对（casper=`arch/boot/x86_64`、squashfs=`arch/x86_64/airootfs.sfs`、sha512、uuid 标记）、UI combo 的 XML/handler 静态匹配。**未实测**：GUI 里真实选家族 + 完整 Generate 出 ISO + 新 ISO 真机启动（需在桌面环境点 GUI，SSH 无 display 跑不了 Gtk）。压缩默认仍是 GZIP（用户可在 Compression 页改 xz 对齐原 ISO；sha512 会重算，不影响可启动性）。
 
 ---
 

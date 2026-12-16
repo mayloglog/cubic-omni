@@ -321,3 +321,10 @@ Error. No valid boot kernels were found. = 错误。未找到有效的启动内�
 
 # ---- Fedora 包移除（2026-12-15）----
 Removing {n} selected package(s) from the live file system ... = 正在从 live 文件系统中移除 {n} 个选中的软件包 ...
+
+# ---- Arch 家族支持（2026-12-16）----
+Distribution family = 发行版家族
+Debian / Ubuntu = Debian / Ubuntu
+Fedora / RHEL = Fedora / RHEL
+Arch / Manjaro = Arch / Manjaro
+No readable pacman database was found = 未找到可读取的 pacman 数据库

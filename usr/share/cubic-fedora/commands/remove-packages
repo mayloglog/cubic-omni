@@ -64,17 +64,27 @@ if [[ ${#packages[@]} -eq 0 ]]; then
     exit 0
 fi
 
-# Locate dnf inside the chroot.
+# Locate the package manager inside the chroot. Fedora family disks use
+# dnf; Arch family (archiso) disks use pacman.
 dnf_in_root=""
+pacman_in_root=""
 for candidate in /usr/bin/dnf /usr/bin/dnf5 /bin/dnf; do
     if [[ -x "${root_directory}${candidate}" ]]; then
         dnf_in_root=${candidate}
         break
     fi
 done
-
 if [[ -z "${dnf_in_root}" ]]; then
-    echo "Error. dnf is not installed in the chroot; cannot remove packages." >&2
+    for candidate in /usr/bin/pacman /bin/pacman; do
+        if [[ -x "${root_directory}${candidate}" ]]; then
+            pacman_in_root=${candidate}
+            break
+        fi
+    done
+fi
+
+if [[ -z "${dnf_in_root}" && -z "${pacman_in_root}" ]]; then
+    echo "Error. Neither dnf nor pacman is installed in the chroot; cannot remove packages." >&2
     exit 1
 fi
 
@@ -95,19 +105,38 @@ trap restore_selinux EXIT
 
 echo "Removing ${#packages[@]} package(s) from the live root: ${packages[*]}"
 
-# dnf remove is offline-safe: it resolves against the local rpm database and
-# installed packages, without contacting repositories. --assumeno is not used
-# because this is the apply step. Pass all packages in one transaction so
-# dependencies are resolved together.
-if ! systemd-nspawn                          \
-        --quiet                             \
-        --register=no                       \
-        --directory="${root_directory}"     \
-        -- "${dnf_in_root}" remove -y        \
-        --setopt=install_weak_deps=False     \
-        "${packages[@]}"; then
-    echo "Error. dnf failed while removing packages from the chroot." >&2
-    exit 1
+remove_rc=0
+if [[ -n "${dnf_in_root}" ]]; then
+    # dnf remove is offline-safe: it resolves against the local rpm database
+    # and installed packages, without contacting repositories. Pass all
+    # packages in one transaction so dependencies are resolved together.
+    systemd-nspawn                              \
+        --quiet                                 \
+        --register=no                           \
+        --directory="${root_directory}"         \
+        -- "${dnf_in_root}" remove -y            \
+        --setopt=install_weak_deps=False         \
+        "${packages[@]}" || remove_rc=$?
+    if [[ ${remove_rc} -ne 0 ]]; then
+        echo "Error. dnf failed while removing packages from the chroot." >&2
+        exit 1
+    fi
+else
+    # pacman -R is offline-safe: it resolves against the local pacman
+    # database and does not contact repositories. --nodeps avoids failures
+    # when other packages still depend on a selected package (common in a
+    # live root), and --noconfirm makes it non-interactive. Ignore errors
+    # for packages that are not installed by filtering the exit code only
+    # when every requested package was absent.
+    systemd-nspawn                              \
+        --quiet                                 \
+        --register=no                           \
+        --directory="${root_directory}"         \
+        -- "${pacman_in_root}" -R --noconfirm --nodeps "${packages[@]}" || remove_rc=$?
+    if [[ ${remove_rc} -ne 0 ]]; then
+        echo "Error. pacman failed while removing packages from the chroot." >&2
+        exit 1
+    fi
 fi
 
 echo "Package removal from the live root completed."

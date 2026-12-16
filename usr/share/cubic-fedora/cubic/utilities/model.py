@@ -165,6 +165,11 @@ layout.casper_directory = 'casper_pop-os*', False
 layout.casper_directory = 'images/pxeboot', False
 layout.casper_directory = 'images', False
 layout.casper_directory = 'boot', False
+# Arch family (archiso) boot directories. The kernel and initramfs live in
+# "arch/boot/<arch>"; some layouts use the top-level "arch/boot".
+layout.casper_directory = 'arch/boot/x86_64', False
+layout.casper_directory = 'arch/boot/aarch64', False
+layout.casper_directory = 'arch/boot', False
 
 # Only used to identify the casper directory.
 layout.initrd_file_name = 'initrd.img', False  # grml64
@@ -175,7 +180,7 @@ layout.initrd_file_name = 'initrd', False
 layout.initrd_file_name = 'initrd0.img', False  # Fedora <= 20
 layout.initrd_file_name = 'initramfs-*.img', False  # Fedora (dracut)
 layout.initrd_file_name = 'initrd-*.img', False
-layout.initrd_file_name = 'initramfs.img', False
+layout.initrd_file_name = 'initramfs.img', False  # archiso (mkinitcpio)
 
 # Only used to identify the casper directory.
 layout.vmlinuz_file_name = 'vmlinuz.efi', False
@@ -191,10 +196,18 @@ layout.squashfs_directory = 'live', False
 layout.squashfs_directory = 'live/grml64-full', False
 layout.squashfs_directory = 'LiveOS', False
 layout.squashfs_directory = 'casper', False
+# Arch family (archiso) squashfs directory. The root file system image
+# lives in "arch/<arch>".
+layout.squashfs_directory = 'arch/x86_64', False
+layout.squashfs_directory = 'arch/aarch64', False
+layout.squashfs_directory = 'arch/any', False
 
 layout.squashfs_file_name = 'grml64-full.squashfs', False
 layout.squashfs_file_name = 'squashfs.img', False
 layout.squashfs_file_name = 'filesystem.squashfs', False
+# Arch family (archiso) root file system image.
+layout.squashfs_file_name = 'airootfs.sfs', False
+layout.squashfs_file_name = 'airootfs.img', False
 
 layout.manifest_file_name = 'filesystem.manifest', False
 layout.manifest_file_name = 'squashfs.manifest', False
@@ -316,6 +329,28 @@ layout.kickstart_file_name = '*.ks', False
 # family projects only; not identified on the source disk).
 layout.ks_exclude_standard_file_name = 'ks-exclude-standard.ks', False
 layout.ks_exclude_minimal_file_name = 'ks-exclude-minimal.ks', False
+
+# 8. Arch Section
+#
+# Arch family (archiso) disks keep the root file system directly inside a
+# squashfs image ("arch/<arch>/airootfs.sfs"), similar to the Debian
+# family. The generic squashfs_directory / squashfs_file_name attributes
+# above are reused for that image. The attributes below are Arch specific.
+
+# The sha512 checksum file that records the hash of the root squashfs.
+# archiso verifies this at boot; it must be regenerated after the root
+# file system is recompressed. e.g. "arch/x86_64/airootfs.sha512".
+layout.airootfs_sha512_file_name = 'airootfs.sha512', False
+
+# The archiso marker file used to locate the root device at boot. It lives
+# under the "boot" directory and is named "<uuid>.uuid"; the boot
+# configurations pass "archisosearchuuid=<uuid>". e.g.
+# "boot/2026-12-16-03-29-17-00.uuid".
+layout.archiso_uuid_file_name = 'placeholder.uuid', False  # set dynamically, e.g. '2026-...uuid'
+
+# Kickstart-style package exclusion snippet reused for Arch family disks
+# (packages_page writes "-<package>" lines; Generate applies pacman -R).
+layout.arch_packages_remove_file_name = 'arch-packages-remove.txt', False
 
 ########################################################################
 # Status

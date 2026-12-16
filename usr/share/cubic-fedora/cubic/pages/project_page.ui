@@ -136,7 +136,7 @@
       </packing>
     </child>
     <child>
-      <!-- n-columns=2 n-rows=9 -->
+      <!-- n-columns=2 n-rows=10 -->
       <object class="GtkGrid">
         <property name="width-request">894</property>
         <property name="visible">True</property>
@@ -1247,6 +1247,75 @@
           </packing>
         </child>
         <child>
+          <!-- n-columns=4 n-rows=2 -->
+          <object class="GtkGrid">
+            <property name="visible">True</property>
+            <property name="can-focus">False</property>
+            <property name="column-spacing">12</property>
+            <child>
+              <object class="GtkLabel" id="project_page__distro_family_label">
+                <property name="visible">True</property>
+                <property name="can-focus">False</property>
+                <property name="label" translatable="yes">Distribution family</property>
+                <property name="xalign">1</property>
+              </object>
+              <packing>
+                <property name="left-attach">0</property>
+                <property name="top-attach">0</property>
+              </packing>
+            </child>
+            <child>
+              <object class="GtkComboBoxText" id="project_page__distro_family_combo">
+                <property name="visible">True</property>
+                <property name="can-focus">True</property>
+                <property name="hexpand">True</property>
+                <signal name="changed" handler="on_changed__project_page__distro_family_combo" swapped="no"/>
+              </object>
+              <packing>
+                <property name="left-attach">1</property>
+                <property name="top-attach">0</property>
+                <property name="width">2</property>
+              </packing>
+            </child>
+            <child>
+              <object class="GtkImage" id="project_page__distro_family_status">
+                <property name="visible">True</property>
+                <property name="can-focus">False</property>
+                <property name="icon-name">cubic-blank-symbolic</property>
+              </object>
+              <packing>
+                <property name="left-attach">3</property>
+                <property name="top-attach">0</property>
+              </packing>
+            </child>
+            <child>
+              <object class="GtkLabel" id="project_page__distro_family_message">
+                <property name="visible">True</property>
+                <property name="can-focus">False</property>
+                <property name="opacity">0.5</property>
+                <property name="wrap">True</property>
+                <property name="max-width-chars">0</property>
+                <property name="xalign">0</property>
+              </object>
+              <packing>
+                <property name="left-attach">1</property>
+                <property name="top-attach">1</property>
+                <property name="width">2</property>
+              </packing>
+            </child>
+            <child>
+              <placeholder/>
+            </child>
+            <child>
+              <placeholder/>
+            </child>
+          </object>
+          <packing>
+            <property name="left-attach">1</property>
+            <property name="top-attach">9</property>
+          </packing>
+        </child>
+        <child>
           <placeholder/>
         </child>
         <child>
@@ -1283,6 +1352,7 @@
       <widget name="project_page__custom_iso_disk_name_label"/>
       <widget name="project_page__custom_iso_release_notes_url_label"/>
       <widget name="project_page__custom_update_os_release_label"/>
+      <widget name="project_page__distro_family_label"/>
     </widgets>
   </object>
 </interface>

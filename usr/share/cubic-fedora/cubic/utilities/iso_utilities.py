@@ -44,7 +44,7 @@ import os
 import re
 
 from cubic.constants import MULTIPLES, IMAGE_FILE_NAME
-from cubic.constants import DISTRO_FAMILY_DEBIAN, DISTRO_FAMILY_FEDORA
+from cubic.constants import DISTRO_FAMILY_DEBIAN
 from cubic.constants import FEDORA_MOUNTS_FILE_NAME
 from cubic.utilities import file_utilities
 from cubic.utilities import logger
@@ -232,53 +232,22 @@ def unmount_fedora_root(project_directory):
 ########################################################################
 
 
-def detect_distro_family(source_directory_path):
+def detect_distro_family(source_directory_path=None):
     """
-    Detect the distribution family of the ISO image mounted at the
-    source directory.
+    Return the distribution family chosen by the user on the Project page.
 
-    Supported families:
-    • Debian family (Ubuntu, Debian, etc.) - identified by the ".disk"
-      directory, which is required by Casper, and the absence of
-      Fedora family markers.
-    • Fedora family (Fedora, CentOS Stream, RHEL, etc.) - identified by the
-      "media.repo" file or the ".discinfo" file at the root of the
-      source disk, together with the "LiveOS" directory used by the
-      dracut dmsquash-live module.
-
-    Arguments:
-    source_directory_path : str
-        The source disk mount point (or the previously copied custom
-        disk directory, if the original ISO is not mounted).
+    The family is NOT auto-detected: it is an explicit user choice
+    (Debian / Fedora / Arch) stored in model.project.distro_family and in
+    the project configuration file. This compatibility helper simply
+    returns the current value so any legacy caller keeps working.
 
     Returns:
     : str
-        'fedora' or 'debian' (see constants.py).
+        'debian', 'fedora' or 'arch' (see constants.py).
     """
-
-    # Fedora family markers at the root of the source disk.
-    marker_file_paths = [
-        os.path.join(source_directory_path, 'media.repo'),
-        os.path.join(source_directory_path, '.discinfo')
-    ]
-
-    liveos_directory_path = os.path.join(source_directory_path, 'LiveOS')
-    is_fedora = os.path.isdir(liveos_directory_path) and any(os.path.isfile(file_path) for file_path in marker_file_paths)
-
-    # Fall back to the original ISO file name or volume id (some Fedora
-    # family live spins may not include the markers above).
-    if not is_fedora:
-        iso_file_name = model.original.iso_file_name or ''
-        iso_volume_id = model.original.iso_volume_id or ''
-        if re.search(r'fedora', iso_file_name, re.IGNORECASE) or \
-           re.search(r'fedora', iso_volume_id, re.IGNORECASE):
-            is_fedora = True
-
-    distro_family = DISTRO_FAMILY_FEDORA if is_fedora else DISTRO_FAMILY_DEBIAN
-
-    logger.log_value('The distribution family is', distro_family)
-
-    return distro_family
+    family = getattr(model.project, 'distro_family', None) or DISTRO_FAMILY_DEBIAN
+    logger.log_value('The distribution family is', family)
+    return family
 
 
 ########################################################################

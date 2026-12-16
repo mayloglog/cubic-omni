@@ -707,13 +707,12 @@ def create_standard_removable_packages_list():
     logger.log_value('New number of packages to be retained for a standard install', number_of_packages_to_retain)
 
     # Save the standard install packages remove file.
-    if package_removal.is_fedora():
-        # Fedora family: Write a Kickstart exclude snippet instead of a
-        # filesystem.manifest-remove file. Anaconda treats a "-<package
-        # name>" entry in the "%packages" section as a package to
-        # exclude during installation on Anaconda-based disks. On pure
-        # live disks (no Anaconda), Generate applies the same list with
-        # dnf remove inside the chroot.
+    if package_removal.uses_snippet_format():
+        # Fedora / Arch family: Write a Kickstart-style exclude snippet
+        # with "-<package name>" lines instead of a filesystem.manifest-
+        # remove file. Fedora Anaconda disks consume "%packages" during
+        # install; pure live disks (Fedora without Anaconda, and Arch)
+        # have Generate apply the same list inside the chroot (dnf/pacman).
         # Write the file even when the list is empty, so that clearing all
         # selections on a later visit is persisted.
         file_path = package_removal.get_removal_file_path('standard')
@@ -775,8 +774,8 @@ def create_minimal_removable_packages_list():
     logger.log_value('New number of packages to be retained for a minimal install', number_of_packages_to_retain)
 
     # Save the minimal install packages remove file.
-    if package_removal.is_fedora():
-        # Fedora family: same Kickstart exclusion snippet as standard.
+    if package_removal.uses_snippet_format():
+        # Fedora / Arch family: same exclusion snippet as standard.
         file_path = package_removal.get_removal_file_path('minimal')
         lines = ['%packages']
         for package_name in removable_packages_list:

@@ -19,18 +19,37 @@ import os
 from cubic.utilities import model
 
 
+def distro_family():
+    """Return the current project's distribution family."""
+    return getattr(model.project, 'distro_family', None)
+
+
 def is_fedora():
     """Return True when the current project is a Fedora family disk."""
-    return getattr(model.project, 'distro_family', None) == 'fedora'
+    return distro_family() == 'fedora'
+
+
+def is_arch():
+    """Return True when the current project is an Arch family disk."""
+    return distro_family() == 'arch'
+
+
+def uses_snippet_format():
+    """
+    Return True when the removal list is stored as a Kickstart-style
+    snippet with "-<package>" lines (Fedora and Arch families). Debian
+    family uses a plain package-name list instead.
+    """
+    return distro_family() in ('fedora', 'arch')
 
 
 def is_supported(kind='standard'):
     """
     Return True when the package removal list is meaningful for the
     current project. Debian family disks need the matching installer
-    manifest attribute; Fedora family disks always support removal.
+    manifest attribute; Fedora and Arch family disks always support it.
     """
-    if is_fedora():
+    if uses_snippet_format():
         return True
     if kind == 'minimal':
         return bool(model.layout.minimal_remove_file_name)
@@ -43,6 +62,9 @@ def get_removal_file_name(kind='standard'):
         if kind == 'minimal':
             return model.layout.ks_exclude_minimal_file_name
         return model.layout.ks_exclude_standard_file_name
+    if is_arch():
+        # Arch family uses a single snippet (no minimal install concept).
+        return model.layout.arch_packages_remove_file_name
     if kind == 'minimal':
         return model.layout.minimal_remove_file_name
     return model.layout.standard_remove_file_name
@@ -61,7 +83,9 @@ def get_removal_file_path(kind='standard', disk_directory=None):
         return None
     if disk_directory is None:
         disk_directory = model.project.custom_disk_directory
-    if is_fedora():
+    if uses_snippet_format():
+        # Fedora and Arch family snippets live at the root of the custom
+        # disk (packages_page.py writes them there).
         return os.path.join(disk_directory, file_name)
     return os.path.join(disk_directory, model.layout.squashfs_directory, file_name)
 
@@ -119,6 +143,16 @@ def dnf_available(root_directory):
     if not root_directory:
         return False
     for relative_path in ('usr/bin/dnf', 'usr/bin/dnf5', 'bin/dnf'):
+        if os.path.exists(os.path.join(root_directory, relative_path)):
+            return True
+    return False
+
+
+def pacman_available(root_directory):
+    """Return True when pacman is available inside the custom root."""
+    if not root_directory:
+        return False
+    for relative_path in ('usr/bin/pacman', 'bin/pacman'):
         if os.path.exists(os.path.join(root_directory, relative_path)):
             return True
     return False

@@ -803,6 +803,12 @@ class Project(Configuration):
             model.layout.set_attribute_values('ks_exclude_standard_file_name', self.get_list('Layout', 'ks_exclude_standard_file_name', default=[]))
             model.layout.set_attribute_values('ks_exclude_minimal_file_name', self.get_list('Layout', 'ks_exclude_minimal_file_name', default=[]))
 
+        # Arch family layout keys.
+        if model.project.distro_family == 'arch':
+            model.layout.set_attribute_values('airootfs_sha512_file_name', self.get_list('Layout', 'airootfs_sha512_file_name', default=[]))
+            model.layout.set_attribute_values('archiso_uuid_file_name', self.get_list('Layout', 'archiso_uuid_file_name', default=[]))
+            model.layout.set_attribute_values('arch_packages_remove_file_name', self.get_list('Layout', 'arch_packages_remove_file_name', default=[]))
+
     # ------------------------------------------------------------------
     # Save Methods
     # ------------------------------------------------------------------
@@ -935,3 +941,9 @@ class Project(Configuration):
             self.set('Layout', 'kickstart_file_name', model.layout.kickstart_file_name_as_list)
             self.set('Layout', 'ks_exclude_standard_file_name', model.layout.ks_exclude_standard_file_name_as_list)
             self.set('Layout', 'ks_exclude_minimal_file_name', model.layout.ks_exclude_minimal_file_name_as_list)
+
+        # Arch family layout keys.
+        if model.project.distro_family == 'arch':
+            self.set('Layout', 'airootfs_sha512_file_name', model.layout.airootfs_sha512_file_name_as_list)
+            self.set('Layout', 'archiso_uuid_file_name', model.layout.archiso_uuid_file_name_as_list)
+            self.set('Layout', 'arch_packages_remove_file_name', model.layout.arch_packages_remove_file_name_as_list)

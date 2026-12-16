@@ -1018,11 +1018,9 @@ def analyze_iso_layout(source_directory_path):
     # reset, so the values from the previous ISO are not preserved.
     model.layout.reset()
 
-    # Detect the distribution family (Debian family or Fedora family),
-    # since the Fedora family uses a nested layout for the
-    # root file system. (See the extract-root command for more
-    # information.)
-    model.project.distro_family = iso_utilities.detect_distro_family(source_directory_path)
+    # The distribution family is chosen explicitly by the user on the
+    # Project page (Debian / Fedora / Arch combo) and loaded from the
+    # project configuration. It is intentionally NOT auto-detected.
     logger.log_value('The distro family is', model.project.distro_family)
 
     # 1. Casper Section
@@ -1108,6 +1106,27 @@ def analyze_iso_layout(source_directory_path):
         model.layout.ks_exclude_standard_file_name = 'ks-exclude-standard.ks', True
         model.layout.ks_exclude_minimal_file_name = 'ks-exclude-minimal.ks', True
 
+    # 8. Arch Section
+    #
+    # Identify the archiso specific layout attributes:
+    # • airootfs_sha512_file_name - the checksum of the root squashfs,
+    #   identified inside the squashfs directory (e.g. arch/x86_64).
+    # • archiso_uuid_file_name - the "<uuid>.uuid" marker under the boot
+    #   directory, referenced by "archisosearchuuid=" in the boot configs.
+    # • The package removal list is created on the Packages page and does
+    #   not exist on the source disk, so it is set valid explicitly.
+    if model.project.distro_family == 'arch':
+        identify_files(source_directory_path, 'squashfs_directory', 'airootfs_sha512_file_name')
+        # Locate the "<uuid>.uuid" marker under the "boot" directory.
+        boot_directory_path = os.path.join(source_directory_path, 'boot')
+        if os.path.isdir(boot_directory_path):
+            for file_name in os.listdir(boot_directory_path):
+                if file_name.lower().endswith('.uuid') and os.path.isfile(os.path.join(boot_directory_path, file_name)):
+                    model.layout.archiso_uuid_file_name = file_name, True
+                    logger.log_value('The archiso uuid marker file is', file_name)
+                    break
+        model.layout.arch_packages_remove_file_name = 'arch-packages-remove.txt', True
+
     # The files md5sum.txt, MD5SUMS, and .disk/release_notes_url are
     # required by Cubic. But they may not exist on the source disk, so
     # they cannot be automatically validated using the functions
@@ -1127,8 +1146,8 @@ def analyze_iso_layout(source_directory_path):
 
     # Set important files that may not exist on the original ISO.
     # These files are only used by Debian family ISOs; do not create
-    # them for Fedora family ISOs.
-    if model.project.distro_family != 'fedora':
+    # them for Fedora or Arch family ISOs.
+    if model.project.distro_family not in ('fedora', 'arch'):
         if not model.layout.size_file_name:
             model.layout.size_file_name = 'filesystem.size', True
         if not model.layout.manifest_file_name:
