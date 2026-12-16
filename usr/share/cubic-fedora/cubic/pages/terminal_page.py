@@ -270,6 +270,13 @@ def setup(action, old_page=None):
         To automatically transition to an error page.
     """
 
+    # Layer switching is no longer offered. Manjaro's four squashfs
+    # layers are merged into a single custom-root, so the chroot always
+    # enters that single complete file system. Keep the combo hidden.
+    layer_combo = model.builder.get_object('terminal_page__layer_combo')
+    if layer_combo:
+        displayer.set_visible('terminal_page__layer_combo', False)
+
     # ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
     # TODO: Remove in a future release [2026-07-25]
     # ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
@@ -894,6 +901,19 @@ def on_terminal_page__terminal_child_exited(*args):
     logger.log_value('The arcuments are', args)
     for arg in args:
         logger.log_value('The argument is', arg)
+
+
+def on_changed__terminal_page__layer_combo(widget):
+    """No-op. Manjaro layers are merged into a single custom-root."""
+
+    logger.log_value('Manjaro layer selection is disabled', 'Using the merged single root file system')
+
+
+def _layer_status_callback(running):
+    try:
+        displayer.update_status('terminal_page__status', OK if running else BLANK)
+    except Exception:
+        pass
 
 
 def on_clicked__terminal_page__copy_header_bar_button(widget):

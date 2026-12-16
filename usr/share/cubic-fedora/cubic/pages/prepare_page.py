@@ -1125,6 +1125,13 @@ def _parse_version_integers(version_name):
 
 def calculate_vmlinuz_file_name(file_path):
 
+    # Manjaro miso disks reference the kernel by the fixed name
+    # "vmlinuz-x86_64" in boot/grub/kernels.cfg. Name the copied kernel
+    # with that fixed name so the kernel selected on the Kernel tab
+    # (including a kernel upgraded in the chroot) actually boots.
+    if getattr(model.project, 'manjaro_layers', None):
+        return 'vmlinuz-x86_64'
+
     # Just use vmlinuz (instead of vmlinuz or vmlinuz.efi).
     file_name = 'vmlinuz'
 
@@ -1344,6 +1351,13 @@ def update_initrd_details_list(directory, details_list):
 
 
 def calculate_initrd_file_name(file_path):
+
+    # Manjaro miso disks reference the initramfs by the fixed name
+    # "initramfs-x86_64.img" in boot/grub/kernels.cfg. Name the copied
+    # initramfs with that fixed name so the kernel selected on the
+    # Kernel tab (including one upgraded in the chroot) actually boots.
+    if getattr(model.project, 'manjaro_layers', None):
+        return 'initramfs-x86_64.img'
 
     # logger.log_value('Calculate initrd file name', file_path)
 

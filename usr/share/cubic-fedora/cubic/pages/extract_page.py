@@ -51,6 +51,7 @@ import re
 import time
 
 from cubic.constants import BOLD_RED, NORMAL
+from cubic.constants import MANJARO_LAYERS
 from cubic.constants import CONFIG_VERSION_2024
 # from cubic.constants import FIFTY_PERCENT
 from cubic.constants import FINAL_PERCENT
@@ -440,20 +441,59 @@ def enter(action, old_page=None):
                 # ----------------------------------------------------------
 
                 file_number = 0  # 1
-                file_name = model.layout.squashfs_file_name
+                file_name = model.layout.squashfs_file_name or 'Manjaro layers'
+                if model.project.manjaro_layers:
+                    # Manjaro layered ISO: merge all four squashfs layers
+                    # into a single, complete root file system in
+                    # custom-root. The layers contain no whiteout files,
+                    # so extracting in increasing priority order
+                    # (rootfs -> desktopfs -> mhwdfs -> livefs) produces
+                    # the same view as the original overlayfs stack.
+                    # Only rootfs.sfs is repacked on the Generate page;
+                    # the other layers are removed so the ISO becomes a
+                    # single-image disk that the original miso hook can
+                    # still boot (it only mounts sfs files that exist).
+                    file_utilities.delete_path_as_root(model.project.custom_root_directory)
+                    source_directory = os.path.join(model.project.iso_mount_point, model.layout.squashfs_directory)
+                    merge_order = [layer for layer in ('rootfs', 'desktopfs', 'mhwdfs', 'livefs')
+                                   if layer in model.project.manjaro_layers]
+                    file_name = ' + '.join(f'{layer}.sfs' for layer in merge_order)
+                    program = os.path.join(model.application.directory, 'commands', 'merge-manjaro-layers')
+                    command = ['pkexec', program, source_directory, model.project.custom_root_directory] + merge_order
+                    message = 'Extracting and merging the Manjaro Linux file systems.'
+                    displayer.update_label('extract_page__unsquashfs_message', message, False)
+                    logger.log_value('Merge Manjaro layers', ', '.join(merge_order))
 
-                # Extract to custom root directory.
-                source_file_path = os.path.join(model.project.iso_mount_point, model.layout.squashfs_directory, file_name)
-                target_file_path = model.project.custom_root_directory
+                    def merge_progress_callback(percent):
+                        displayer.update_progress_bar_text(
+                            'extract_page__unsquashfs_progress_bar',
+                            f'{locale.format_string("%.1f", percent, True)}{GAP}%')
+                        displayer.update_progress_bar_percent('extract_page__unsquashfs_progress_bar', percent)
 
-                message = 'Extracting the Linux file system.'
-                displayer.update_label('extract_page__unsquashfs_message', message, False)
+                    try:
+                        track_progress(command, merge_progress_callback, working_directory=os.path.sep)
+                    except InterruptException as merge_exception:
+                        model.status.is_success_extract = False
+                        logger.log_value('Propagate exception', merge_exception)
+                        raise merge_exception
+                    logger.log_value('Done merging Manjaro layers into custom-root', model.project.custom_root_directory)
+                    model.project.active_root_directory = model.project.custom_root_directory
+                    model.project.active_manjaro_layer = 'rootfs'
+                else:
+                    file_name = model.layout.squashfs_file_name
 
-                # Set the following:
-                # • model.status.is_success_copy
-                is_error = extract_linux_file_system(source_file_path, target_file_path, file_number, total_files)
+                    # Extract to custom root directory.
+                    source_file_path = os.path.join(model.project.iso_mount_point, model.layout.squashfs_directory, file_name)
+                    target_file_path = model.project.custom_root_directory
 
-                if is_error: return  # Stay on this page.
+                    message = 'Extracting the Linux file system.'
+                    displayer.update_label('extract_page__unsquashfs_message', message, False)
+
+                    # Set the following:
+                    # • model.status.is_success_copy
+                    is_error = extract_linux_file_system(source_file_path, target_file_path, file_number, total_files)
+
+                    if is_error: return  # Stay on this page.
 
                 # If the root directory has snaps, set the backup directory.
                 file_path_1 = os.path.join(model.project.custom_root_directory, 'var', 'lib', 'snapd', 'state.json')
@@ -955,6 +995,48 @@ def identify_paths(source_directory_path, path_attribute):
                 model.layout.set(path_attribute, path, True)
 
 
+def _analyze_manjaro_layout(source_directory_path):
+    """Detect manjaro-tools-iso layered squashfs (rootfs/desktopfs/...)."""
+    for relative_directory in ('manjaro/x86_64', 'manjaro/aarch64'):
+        directory_path = os.path.join(source_directory_path, relative_directory)
+        if not os.path.isdir(directory_path):
+            continue
+        if not os.path.isfile(os.path.join(directory_path, 'rootfs.sfs')):
+            continue
+
+        layers = {}
+        for layer in MANJARO_LAYERS:
+            sfs_name = f'{layer}.sfs'
+            if not os.path.isfile(os.path.join(directory_path, sfs_name)):
+                continue
+            md5_name = f'{layer}.md5'
+            has_md5 = os.path.isfile(os.path.join(directory_path, md5_name))
+            layers[layer] = {
+                'sfs': sfs_name,
+                'md5': md5_name if has_md5 else None,
+            }
+
+        # Only rootfs.sfs is kept on the custom disk: all four source
+        # layers are merged into one complete root file system during
+        # extraction and repacked into this single image on the Generate
+        # page. The original miso hook mounts only the sfs files that
+        # exist, so a single rootfs.sfs still boots without any changes
+        # to the ISO's initramfs or grub configuration.
+        model.layout.additional_include_path = f'{relative_directory}/rootfs.sfs', True
+        if 'rootfs' in layers and layers['rootfs']['md5']:
+            model.layout.additional_include_path = f'{relative_directory}/{layers["rootfs"]["md5"]}', True
+
+        model.layout.squashfs_directory = relative_directory, True
+        model.layout.squashfs_file_name = 'rootfs.sfs', True
+        model.project.manjaro_layers = layers
+        model.project.manjaro_rootfs_directory = model.project.custom_root_directory
+        model.project.active_root_directory = model.project.custom_root_directory
+        model.project.active_manjaro_layer = 'rootfs'
+        logger.log_value('Detected Manjaro layered ISO', ', '.join(layers))
+        return
+    model.project.manjaro_layers = None
+
+
 def analyze_iso_layout(source_directory_path):
     """
     Set valid possible values for each attribute as True.
@@ -1116,6 +1198,7 @@ def analyze_iso_layout(source_directory_path):
     # • The package removal list is created on the Packages page and does
     #   not exist on the source disk, so it is set valid explicitly.
     if model.project.distro_family == 'arch':
+        _analyze_manjaro_layout(source_directory_path)
         identify_files(source_directory_path, 'squashfs_directory', 'airootfs_sha512_file_name')
         # Locate the "<uuid>.uuid" marker under the "boot" directory.
         boot_directory_path = os.path.join(source_directory_path, 'boot')

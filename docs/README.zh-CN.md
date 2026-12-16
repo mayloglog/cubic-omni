@@ -53,6 +53,7 @@ Cubic 原版仅支持 Debian 系（casper）布局。Fedora 的 Live 镜像使�
 - 重打包 squashfs 后自动重算 `airootfs.sha512`，否则 archiso 启动时的校验会失败
 - 修改卷标时会同步重命名 `boot/<uuid>.uuid` 标记文件，并改写 GRUB 与 syslinux 配置中的 `archisosearchuuid=`；引导配置扫描覆盖 `syslinux` 与 `arch/boot`
 - 已在远程测试机用 Manjaro Base ISO 验证：布局识别、674 个离线 pacman 包、校验和重算与配置改写均正确；完整 Generate 出新 ISO 并在桌面环境启动仍需图形界面下实测
+- Manjaro 官方 `manjaro-tools-iso` ISO 使用四层 squashfs（`rootfs.sfs`、`desktopfs.sfs`、`mhwdfs.sfs`、`livefs.sfs`），按 `livefs:mhwdfs:desktopfs:rootfs` 叠加。Cubic-Fedora 会把四层合并成一个完整的根文件系统，只回写为单个 `rootfs.sfs`，并移除其余三层。ISO 原有的 initramfs 和 grub 配置保持不变（miso hook 只挂载存在的 sfs，单镜像仍可启动），只重算 `rootfs.md5`。在 chroot 中升级的内核可在 Kernel 页选择，并写入固定启动名 `vmlinuz-x86_64` / `initramfs-x86_64.img`；引导处理扫描 `boot/grub`，保持 `misobasedir=`，并把 `misolabel=` 与选定卷标同步
 
 #### 3. 与原版 cubic 并存安装
 

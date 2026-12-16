@@ -83,6 +83,13 @@ project.backup_root_directory = None
 project.backup_live_directory = None
 project.custom_disk_directory = None
 project.distro_family = 'debian'
+# Manjaro layered ISO support. custom_root_directory is the rootfs
+# layer (used by package/kernel logic); other layers have their own
+# extracted directories. active_root_directory is entered by chroot.
+project.manjaro_layers = None
+project.manjaro_rootfs_directory = None
+project.active_root_directory = None
+project.active_manjaro_layer = 'rootfs'
 
 ########################################################################
 # Original
@@ -165,6 +172,8 @@ layout.casper_directory = 'casper_pop-os*', False
 layout.casper_directory = 'images/pxeboot', False
 layout.casper_directory = 'images', False
 layout.casper_directory = 'boot', False
+# Manjaro ISOs keep boot files in the upper-case BOOT directory.
+layout.casper_directory = 'BOOT', False
 # Arch family (archiso) boot directories. The kernel and initramfs live in
 # "arch/boot/<arch>"; some layouts use the top-level "arch/boot".
 layout.casper_directory = 'arch/boot/x86_64', False
@@ -173,6 +182,7 @@ layout.casper_directory = 'arch/boot', False
 
 # Only used to identify the casper directory.
 layout.initrd_file_name = 'initrd.img', False  # grml64
+layout.initrd_file_name = 'INITRAMFS_X86_64.IMG', False  # Manjaro miso
 layout.initrd_file_name = 'initrd.gz', False
 layout.initrd_file_name = 'initrd.lz', False
 layout.initrd_file_name = 'initrd', False
@@ -185,6 +195,7 @@ layout.initrd_file_name = 'initramfs.img', False  # archiso (mkinitcpio)
 # Only used to identify the casper directory.
 layout.vmlinuz_file_name = 'vmlinuz.efi', False
 layout.vmlinuz_file_name = 'vmlinuz', False
+layout.vmlinuz_file_name = 'VMLINUZ_X86_64.', False  # Manjaro miso
 # Fedora family vmlinuz file names.
 layout.vmlinuz_file_name = 'vmlinuz0', False  # Fedora <= 20
 layout.vmlinuz_file_name = 'vmlinuz-*', False  # Fedora (versioned)

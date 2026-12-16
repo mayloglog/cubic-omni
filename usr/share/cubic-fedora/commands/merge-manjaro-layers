@@ -1,0 +1,34 @@
+#!/bin/bash
+########################################################################
+# merge-manjaro-layers                                                 #
+########################################################################
+# Merge the four Manjaro squashfs layers into one complete root file
+# system by extracting them in increasing priority order. The layers
+# contain no whiteout files, so plain overwrite is equivalent to the
+# overlayfs lowerdir stack livefs:mhwdfs:desktopfs:rootfs.
+########################################################################
+# Arguments: <source_dir> <target_dir> [layer ...]
+#   source_dir : directory that contains rootfs.sfs, desktopfs.sfs, etc.
+#   target_dir : custom-root directory to merge into
+#   layer ...  : layer base names in low-to-high priority order
+########################################################################
+
+source_directory="${1}"
+target_directory="${2}"
+shift 2
+layers=("$@")
+
+set -e
+mkdir -p "${target_directory}"
+
+for layer in "${layers[@]}"; do
+    sfs="${source_directory}/${layer}.sfs"
+    if [ ! -f "${sfs}" ]; then
+        echo "Skipping missing layer: ${layer}.sfs"
+        continue
+    fi
+    echo "Merging layer: ${layer}.sfs"
+    unsquashfs -force -dest "${target_directory}" "${sfs}" > /dev/null
+done
+
+echo "Merged all Manjaro layers into ${target_directory}"

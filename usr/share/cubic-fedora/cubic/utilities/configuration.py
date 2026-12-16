@@ -625,12 +625,43 @@ class Project(Configuration):
         # that do not have this key.
         model.project.distro_family = self.get_value('Project', 'distro_family', default='debian')
 
+        # Reset runtime-only Manjaro layer state when opening a project.
+        model.project.manjaro_layers = None
+        model.project.manjaro_rootfs_directory = None
+        model.project.active_root_directory = None
+        model.project.active_manjaro_layer = 'rootfs'
+
         # Load the model using the correct configuration file layout.
         previous_version = version.parse(previous_version)
         if previous_version < version.parse(CONFIG_VERSION_2026):
             self._load_model_2024_layout()
         else:
             self._load_model_2026_layout()
+
+        # Restore Manjaro layer state for projects created before this
+        # field was persisted. Without this, the Terminal page combo is
+        # hidden when an existing project is reopened.
+        if model.project.distro_family == 'arch' and not model.project.manjaro_layers:
+            squashfs_directory = getattr(model.layout, 'squashfs_directory', None)
+            disk_directory = getattr(model.project, 'custom_disk_directory', None)
+            if squashfs_directory and disk_directory:
+                source_directory = os.path.join(disk_directory, squashfs_directory)
+                layers = {}
+                for layer_name in ('rootfs', 'desktopfs', 'mhwdfs', 'livefs'):
+                    sfs_name = f'{layer_name}.sfs'
+                    if not os.path.isfile(os.path.join(source_directory, sfs_name)):
+                        continue
+                    md5_name = f'{layer_name}.md5'
+                    has_md5 = os.path.isfile(os.path.join(source_directory, md5_name))
+                    layers[layer_name] = {
+                        'sfs': sfs_name,
+                        'md5': md5_name if has_md5 else None,
+                    }
+                if layers:
+                    model.project.manjaro_layers = layers
+                    model.project.manjaro_rootfs_directory = model.project.custom_root_directory
+                    model.project.active_root_directory = model.project.custom_root_directory
+                    model.project.active_manjaro_layer = 'rootfs'
 
     def _load_model_2024_layout(self):
         """
@@ -848,6 +879,7 @@ class Project(Configuration):
         # Project
         self.set('Project', 'cubic_version', model.application.cubic_version)
         self.set('Project', 'distro_family', model.project.distro_family)
+        self.set('Project', 'manjaro_layers', ','.join((getattr(model.project, 'manjaro_layers', None) or {}).keys()))
         self.set('Project', 'first_version', model.project.first_version)
         self.set('Project', 'create_date', model.project.create_date)
         self.set('Project', 'modify_date', model.project.modify_date)

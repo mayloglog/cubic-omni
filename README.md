@@ -57,6 +57,7 @@ The `arch` family covers Arch Linux, Manjaro and other archiso based images. The
 - `airootfs.sha512` is recalculated after the squashfs is repacked; otherwise archiso fails its boot-time checksum verification
 - Changing the volume label also renames the `boot/<uuid>.uuid` marker and rewrites `archisosearchuuid=` in both GRUB and syslinux configurations. Boot configuration scanning includes `syslinux` and `arch/boot`
 - Verified on the remote test machine against a Manjaro Base ISO: layout detection, 674 offline pacman packages, checksum recalculation and configuration rewriting all matched. Generating a new ISO and booting it still needs a desktop GUI session
+- Manjaro official ISOs built by `manjaro-tools-iso` use four layered squashfs images (`rootfs.sfs`, `desktopfs.sfs`, `mhwdfs.sfs`, `livefs.sfs`) overlaid as `livefs:mhwdfs:desktopfs:rootfs`. Cubic-Fedora merges all four layers into one complete root file system, repacks them as a single `rootfs.sfs`, and removes the other three layers. The ISO's original initramfs and grub configuration are kept unchanged (the miso hook only mounts the sfs images that exist, so a single image still boots); only `rootfs.md5` is recalculated. A kernel upgraded inside the chroot can be selected on the Kernel tab and is written to the fixed boot names `vmlinuz-x86_64` / `initramfs-x86_64.img`. Boot handling scans `boot/grub`, keeps `misobasedir=`, and synchronizes `misolabel=` with the chosen volume id
 
 #### 3. Side by side installation with the original cubic
 

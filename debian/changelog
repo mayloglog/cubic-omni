@@ -1,3 +1,78 @@
+cubic-fedora (2027.01.01-fedora2) noble; urgency=low
+
+  * Fix UnboundLocalError when logging completion of Manjaro layered
+    extraction; report the merged layer names instead.
+
+ -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 17:25:00 +0800
+
+cubic-fedora (2027.01.01-fedora1) noble; urgency=low
+
+  * Merge Manjaro's four squashfs layers into a single rootfs.sfs; keep
+    the original initramfs and grub boot files unchanged.
+  * Apply the selected kernel (including chroot-upgraded kernels) to the
+    fixed Manjaro boot names vmlinuz-x86_64 / initramfs-x86_64.img.
+
+ -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 17:10:00 +0800
+
+cubic-fedora (2026.12.31-fedora8) noble; urgency=low
+
+  * Guard stale virtual environment exit callbacks by generation to
+    eliminate the double-spawn race during layer switches.
+
+ -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 16:52:00 +0800
+
+cubic-fedora (2026.12.31-fedora7) noble; urgency=low
+
+  * Ignore stale virtual environment exit callbacks after a layer switch.
+  * Log full Python tracebacks to diagnose GI argument errors.
+
+ -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 16:42:00 +0800
+
+cubic-fedora (2026.12.31-fedora6) noble; urgency=low
+
+  * Guard virtual environment spawn and child-watch callbacks against GI argument errors.
+
+ -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 16:35:00 +0800
+
+cubic-fedora (2026.12.31-fedora5) noble; urgency=low
+
+  * Restore Manjaro layer state when reopening a project.
+
+ -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 16:32:00 +0800
+
+cubic-fedora (2026.12.31-fedora4) noble; urgency=low
+
+  * Restore the Manjaro layer selector.
+
+ -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 16:29:00 +0800
+
+cubic-fedora (2026.12.31-fedora3) noble; urgency=low
+
+  * Minor version bump.
+
+ -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 16:24:00 +0800
+
+cubic-fedora (2026.12.31-fedora2) noble; urgency=low
+
+  * Restrict Manjaro customization to the rootfs layer and disable layer
+    switching, which could reenter the virtual environment before the
+    previous D-Bus subscription and child watch were torn down.
+  * Guard virtual environment callbacks against a None pseudo terminal or
+    process id, preventing "Argument 0 does not allow None as a value".
+
+ -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 16:25:00 +0800
+
+cubic-fedora (2026.12.31-fedora1) noble; urgency=low
+
+  * Added support for Manjaro ISOs built by manjaro-tools-iso with layered
+    squashfs images (rootfs / desktopfs / mhwdfs / livefs). Each layer is
+    extracted and recompressed independently, its .md5 checksum is
+    recalculated, and the Terminal page offers a layer selector for chroot.
+  * Manjaro boot handling scans BOOT/GRUB, keeps the misobasedir kernel
+    layout, and synchronizes misolabel= with the chosen volume id.
+
+ -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 15:45:00 +0800
+
 cubic-fedora (2026.12.30-fedora1) noble; urgency=low
 
   * Added Arch family (archiso) disk support: Arch Linux, Manjaro, and other

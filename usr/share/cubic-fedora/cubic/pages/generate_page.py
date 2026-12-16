@@ -243,22 +243,42 @@ def enter(action, old_page=None):
             is_error = False
         elif not model.layout.minimal_squashfs_file_name:
 
-            # There is only one squashfs file.
+            if model.project.manjaro_layers:
+                # Manjaro: the four layers were merged into one complete
+                # root file system during extraction. Repack that single
+                # tree into one rootfs.sfs and remove the now-unused
+                # desktopfs/mhwdfs/livefs images from the custom disk.
+                # The ISO keeps booting because the original miso hook
+                # only mounts sfs files that are present.
+                _remove_extra_manjaro_layers()
+                total_files = 1
+                file_number = 0  # 1
+                source_file_path = model.project.custom_root_directory
+                directory = model.layout.squashfs_directory
+                file_name = model.layout.squashfs_file_name
+                target_file_path = os.path.join(model.project.custom_disk_directory, directory, file_name)
+                message = 'Compressing the Linux file system.'
+                displayer.update_label('generate_page__create_squashfs_message', message, False)
+                is_error = create_squashfs(source_file_path, target_file_path, file_number, total_files)
+                if is_error: return  # Stay on this page.
+                logger.log_value('Done compressing merged Manjaro root', file_name)
+            else:
+                # There is only one squashfs file.
 
-            total_files = 1
+                total_files = 1
 
-            # Root environment
-            file_number = 0  # 1
-            source_file_path = model.project.custom_root_directory
-            directory = model.layout.squashfs_directory
-            file_name = model.layout.squashfs_file_name
-            target_file_path = os.path.join(model.project.custom_disk_directory, directory, file_name)
+                # Root environment
+                file_number = 0  # 1
+                source_file_path = model.project.custom_root_directory
+                directory = model.layout.squashfs_directory
+                file_name = model.layout.squashfs_file_name
+                target_file_path = os.path.join(model.project.custom_disk_directory, directory, file_name)
 
-            message = 'Compressing the Linux file system.'
-            displayer.update_label('generate_page__create_squashfs_message', message, False)
+                message = 'Compressing the Linux file system.'
+                displayer.update_label('generate_page__create_squashfs_message', message, False)
 
-            is_error = create_squashfs(source_file_path, target_file_path, file_number, total_files)
-            logger.log_value('Done compressing', f'{file_number + 1} of {total_files}: {file_name}')
+                is_error = create_squashfs(source_file_path, target_file_path, file_number, total_files)
+                logger.log_value('Done compressing', f'{file_number + 1} of {total_files}: {file_name}')
 
         else:
 
@@ -698,9 +718,13 @@ def copy_kernel_files():
 
     # Delete existing initrd* files in the target directory. Do not
     # remove a file if it matches the target file name, because it will
-    # be efficiently updated by rsync.
+    # be efficiently updated by rsync. Manjaro miso disks use the fixed
+    # name "initramfs-x86_64.img", so also clean stale "initramfs*" files.
     file_path_pattern = os.path.join(target_directory, 'initrd*')
     file_utilities.delete_files_with_pattern(file_path_pattern, [target_file_path])
+    if getattr(model.project, 'manjaro_layers', None):
+        initramfs_pattern = os.path.join(target_directory, 'initramfs*')
+        file_utilities.delete_files_with_pattern(initramfs_pattern, [target_file_path])
 
     # Copy the new initrd file.
     try:
@@ -1886,14 +1910,24 @@ def update_disk_and_installer_info():
     # "archisosearchuuid=" references in the boot configurations. Both are
     # best-effort; failures are logged without aborting generation.
     if model.project.distro_family == 'arch':
-        try:
-            _update_archiso_checksum()
-        except Exception as exception:
-            logger.log_value('Warning. Unable to update the archiso sha512 checksum', exception)
-        try:
-            _update_archiso_boot_identity()
-        except Exception as exception:
-            logger.log_value('Warning. Unable to update the archiso boot identity', exception)
+        if model.project.manjaro_layers:
+            try:
+                _update_manjaro_checksums()
+            except Exception as exception:
+                logger.log_value('Warning. Unable to update the Manjaro layer md5 checksums', exception)
+            try:
+                _update_manjaro_boot_identity()
+            except Exception as exception:
+                logger.log_value('Warning. Unable to update the Manjaro misolabel', exception)
+        else:
+            try:
+                _update_archiso_checksum()
+            except Exception as exception:
+                logger.log_value('Warning. Unable to update the archiso sha512 checksum', exception)
+            try:
+                _update_archiso_boot_identity()
+            except Exception as exception:
+                logger.log_value('Warning. Unable to update the archiso boot identity', exception)
 
     # Correct the SELinux boot parameters and remove the media check
     # boot parameter (Fedora family). These are best-effort; the disk
@@ -2146,6 +2180,76 @@ def _auto_correct_live_root_label():
         logger.log_value('The custom volume id already matches the boot configuration label', config_label)
 
 
+def _remove_extra_manjaro_layers():
+    """Remove the extra Manjaro layers so only the merged rootfs remains."""
+    layers = model.project.manjaro_layers or {}
+    directory = os.path.join(model.project.custom_disk_directory, model.layout.squashfs_directory)
+    for layer_name, layer_info in layers.items():
+        if layer_name == 'rootfs':
+            continue
+        for key in ('sfs', 'md5'):
+            file_name = layer_info.get(key)
+            if not file_name:
+                continue
+            file_path = os.path.join(directory, file_name)
+            if os.path.isfile(file_path):
+                try:
+                    file_utilities.delete_path_as_root(file_path)
+                    logger.log_value('Removed extra Manjaro layer file', file_name)
+                except Exception as exception:
+                    logger.log_value('Warning. Unable to remove Manjaro layer file', f'{file_name}: {exception}')
+
+
+def _update_manjaro_checksums():
+    """Recalculate rootfs.md5 for the single repacked Manjaro image."""
+    layers = model.project.manjaro_layers or {}
+    rootfs = layers.get('rootfs')
+    if not rootfs:
+        logger.log_value('Skip Manjaro checksum. No rootfs layer', '')
+        return
+    md5_name = rootfs.get('md5')
+    if not md5_name:
+        logger.log_value('Skip Manjaro checksum. No md5 file', 'rootfs')
+        return
+    directory = os.path.join(model.project.custom_disk_directory, model.layout.squashfs_directory)
+    sfs_path = os.path.join(directory, rootfs['sfs'])
+    if not os.path.isfile(sfs_path):
+        logger.log_value('Skip Manjaro checksum. SFS not found', sfs_path)
+        return
+    digest = hashlib.md5()
+    with open(sfs_path, 'rb') as sfs_file:
+        for chunk in iter(lambda: sfs_file.read(2 ** 20), b''):
+            digest.update(chunk)
+    md5_path = os.path.join(directory, md5_name)
+    file_utilities.write_lines(
+        [f'{digest.hexdigest()}  {rootfs["sfs"]}\n'],
+        md5_path,
+        raise_exception=False,
+    )
+    logger.log_value('Updated Manjaro rootfs checksum', md5_name)
+
+
+def _update_manjaro_boot_identity():
+    """Synchronise misolabel= in the boot configs with the custom volume id."""
+    volume_id = (model.custom.iso_volume_id or '').strip()
+    if not volume_id:
+        logger.log_value('Skip Manjaro misolabel. Empty volume id', volume_id)
+        return
+    new_label = re.sub(r'[^A-Za-z0-9._+-]', '-', volume_id)
+    for config_path, text in _for_each_boot_configuration_file():
+        if 'misolabel=' not in text.lower():
+            continue
+        updated = re.sub(
+            r'(misolabel=)("?)([^"\s]+)(\2)',
+            lambda match: f'{match.group(1)}{match.group(2)}{new_label}{match.group(4)}',
+            text,
+            flags=re.IGNORECASE,
+        )
+        if updated != text:
+            _write_boot_configuration_file_updates(config_path, text, updated)
+            logger.log_value('Updated misolabel in', os.path.relpath(config_path, model.project.custom_disk_directory))
+
+
 def _update_archiso_checksum():
     """
     Regenerate the airootfs sha512 checksum file after the root file
@@ -2284,7 +2388,7 @@ def _for_each_boot_configuration_file():
         The content of the configuration file.
     """
 
-    for root_directory in ('boot', 'EFI', 'isolinux', 'images', 'syslinux'):
+    for root_directory in ('boot', 'BOOT', 'EFI', 'isolinux', 'images', 'syslinux', 'arch/boot'):
         directory_path = os.path.join(model.project.custom_disk_directory, root_directory)
         if not os.path.isdir(directory_path): continue
         for dir_path, dir_names, file_names in os.walk(directory_path):

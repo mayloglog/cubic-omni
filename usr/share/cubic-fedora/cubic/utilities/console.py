@@ -51,6 +51,25 @@ import os
 import pydbus
 import sys
 import time
+import traceback
+
+
+def _cubic_excepthook(exc_type, exc_value, exc_tb):
+    """Write the full traceback to a user-writable log for diagnosis."""
+    try:
+        with open('/home/a/cubic_traceback.log', 'a', encoding='utf-8') as handle:
+            handle.write('=== EXCEPTION ===\n')
+            handle.write(''.join(traceback.format_exception(exc_type, exc_value, exc_tb)))
+            handle.flush()
+    except Exception:
+        pass
+    try:
+        sys.__excepthook__(exc_type, exc_value, exc_tb)
+    except Exception:
+        pass
+
+
+sys.excepthook = _cubic_excepthook
 
 from cubic.constants import BOLD_RED, BOLD_GREEN, BOLD_YELLOW, BOLD_BLUE, BOLD_MAGENTA, BOLD_CYAN, NORMAL, NEW_LINE
 from cubic.constants import SLEEP_0250_MS
@@ -70,6 +89,12 @@ reenter = True
 attempts = 0
 
 pseudo_terminal = None
+current_process_id = None
+# Increment every time a new virtual environment is entered. Each pty records
+# the generation it was spawned in; stale exit callbacks from an older
+# generation are ignored, which prevents double-spawn races during layer
+# switches.
+environment_generation = 0
 
 properties_changed_subscription = None
 
@@ -104,6 +129,9 @@ def enter_virtual_environment(new_status_callback):
     global attempts
     global status_callback
 
+    global environment_generation
+    environment_generation += 1
+
     first_time = True
     reenter = True
     attempts = 0
@@ -118,11 +146,12 @@ def _enter_virtual_environment():
     """
 
     logger.log_label('Enter virtual environment')
-    logger.log_value('The virtual environment directory is', model.project.custom_root_directory)
+    root_directory = getattr(model.project, 'active_root_directory', None) or model.project.custom_root_directory
+    logger.log_value('The virtual environment directory is', root_directory)
 
     program = os.path.join(model.application.directory, 'commands', 'start-console')
     # The command must be a list, as required by spawn_async().
-    command = ['pkexec', program, MACHINE_NAME, model.project.custom_root_directory]
+    command = ['pkexec', program, MACHINE_NAME, root_directory]
     display_command = ' '.join([os.path.basename(command[1].strip('"'))] + command[2:])
     logger.log_value('Command', display_command)
 
@@ -229,11 +258,23 @@ def watch_virtual_environment(pseudo_terminal, task, data):
     # The function spawn_finish() returns the child_pid, or None.
     # Success is always True, so it is not useful.
     # Gio.Task is used to manage data during an asynchronous operation.
-    success, process_id = pseudo_terminal.spawn_finish(task)
+    try:
+        success, process_id = pseudo_terminal.spawn_finish(task)
+    except Exception as exception:
+        logger.log_value('Warning', exception)
+        logger.log_value('Traceback', traceback.format_exc())
+        return
 
-    # Save the process id on the pseudo_terminal.
+    # Save the process id on the pseudo terminal.
     logger.log_value('The pseudo terminal process id is', process_id)
+    if process_id is None:
+        logger.log_value('Warning', 'Unable to watch virtual environment because the process id is None')
+        return
     pseudo_terminal.process_id = process_id
+    global current_process_id
+    current_process_id = process_id
+    global environment_generation
+    pseudo_terminal.generation = environment_generation
 
     # ------------------------------------------------------------------
     # Subscribe to virtual environment exited events.
@@ -369,7 +410,15 @@ def _entered_virtual_environment(active_state, sub_state, job_status, job_path):
     unsubscribe_virtual_environment_entered()
 
     # Set the pseudo terminal for the terminal.
+    # A stale D-Bus signal can arrive while a new virtual environment is
+    # being started. In that case the global pseudo terminal may not be
+    # initialized yet. Never pass None to Gtk/Vte.set_pty(): PyGObject
+    # raises "Argument 0 does not allow None as a value" and aborts the
+    # callback.
     global pseudo_terminal
+    if pseudo_terminal is None:
+        logger.log_value('Warning', 'Unable to set pseudo terminal because it is None')
+        return
     logger.log_value('Set new pseudo terminal', pseudo_terminal.get_fd())
     terminal = model.builder.get_object('terminal_page__terminal')
 
@@ -427,8 +476,15 @@ def subscribe_virtual_environment_exited(process_id, pseudo_terminal):
     # https://lazka.github.io/pgi-docs/#GLib-2.0/callbacks.html#GLib.ChildWatchFunc
     # https://lazka.github.io/pgi-docs/GLib-2.0/functions.html#GLib.child_watch_add
     logger.log_value('Subscribe to virtual environment exited events for process id', process_id)
+    if process_id is None:
+        logger.log_value('Warning', 'Unable to watch virtual environment because the process id is None')
+        return
     # GLib.child_watch_add(GLib.PRIORITY_DEFAULT_IDLE, process_id, exited_virtual_environment, pseudo_terminal)
-    GLib.child_watch_add(GLib.PRIORITY_HIGH_IDLE, process_id, exited_virtual_environment, pseudo_terminal)
+    try:
+        GLib.child_watch_add(GLib.PRIORITY_HIGH_IDLE, process_id, exited_virtual_environment, pseudo_terminal)
+    except Exception as exception:
+        logger.log_value('Warning', exception)
+        logger.log_value('Traceback', traceback.format_exc())
 
     # To use the terminal.watch_child(process_id) function instead,
     # exited_virtual_environment() must be registered as the handler for
@@ -494,6 +550,19 @@ def exited_virtual_environment(process_id, status, pseudo_terminal):
     #   Uses the exit_virtual_environment_using_kill() function.
 
     logger.log_label('Exited virtual environment')
+
+    # A stale exit callback from a previous virtual environment can fire
+    # after a layer switch has already spawned a new one. Ignore it so it
+    # cannot trigger a second spawn or tear down the new environment.
+    global current_process_id
+    global environment_generation
+    stale_generation = getattr(pseudo_terminal, 'generation', None)
+    if stale_generation is not None and stale_generation != environment_generation:
+        logger.log_value('Ignoring stale virtual environment exit (generation)', f'{stale_generation} != {environment_generation}')
+        return
+    if current_process_id is not None and process_id != current_process_id:
+        logger.log_value('Ignoring stale virtual environment exit for process id', process_id)
+        return
 
     # The following message is printed to the terminal when the virtual
     # environment is exited using "sudo machinectl terminate cubic":

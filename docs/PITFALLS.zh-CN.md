@@ -13,6 +13,7 @@
 | 现象 / 需求 | 归类 | 章节 |
 |---|---|---|
 | 交接时先看什么、路径问题怎么处理 | 协作规则 | [给 AI 开发助手的硬性规则](#给-ai-开发助手的硬性规则) |
+| 需要展开/解包做验证时临时空间放哪 | 协作规则 | [给 AI 开发助手的硬性规则](#给-ai-开发助手的硬性规则) |
 | 接手半成品 / 改坏了 Ubuntu 主流程 | 接手纪律 | [D](#d-接手半成品与双家族共存早期核心链路) |
 | 提取卡死、chroot 改动不落盘、polkit 弹窗遮挡 | 命令与权限 | [D2](#d2-命令脚本与-polkit-策略必须同步维护) |
 | 分析转圈、命令零输出崩溃、`getcwd()` 失败 | 静默失败 | [D3](#d3-静默失败与-result-为-none) |
@@ -53,6 +54,9 @@
 5. **缺依赖不要浪费 token 自动安装，给出命令让用户手动装。** 先用权威工具拿到精确缺失清单（Debian 系用 `dpkg-checkbuilddeps`，它会列出 unmet build dependencies），再把一条可直接复制的 `sudo apt install -y ...` 交给用户。**不要**自己跑 apt/远程循环安装，尤其在慢速远程 shell 上——既耗 token 又容易和用户手动操作抢 apt 锁。用户装完回报后，验证一次（再跑 `dpkg-checkbuilddeps` 无输出即齐），再继续构建。
    - 反例：远程构建 deb 时，自动跑 `apt-get update` 卡住两分钟被后台化，最后用户说"给我命令我自己装"。
    - 正例：`dpkg-checkbuilddeps` 精确报出只缺 `debhelper dh-python python3-all`，直接给出这 3 个包的安装命令。
+6. **凡是需要展开 chroot、解包镜像或任何会占临时磁盘空间的验证，必须先停下来，说明用途和预计占用，由用户指定位置后再做。** 不要自行在 `/tmp`（tmpfs）或任何目录展开，也不要做"先跑完再清理"。
+   - 反例：为验证 Manjaro 四层合并，把 rootfs 展开到 `/tmp/merged_root_verify`，单独占 7.3G，把 7.8G 的 tmpfs 撑到 100%，导致 Nemo 写图标临时文件失败并崩溃。
+   - 正例：先问用户"需要约 X GB 临时空间做展开验证，请指定路径"，等用户给出路径后只在该路径下操作，结束后清掉自己创建的文件。
 
 ---
 
@@ -436,3 +440,53 @@ rpm --root="/mnt/A2/fedora-mini/custom-root" --dbpath="/usr/lib/sysimage/rpm" -q
 9. 生成侧的幂等修正不要丢：卷标向配置看齐、`enforcing=0`、`rd.live.check` 移除、`implantisomd5` 重植、内核写入 loader 真实路径、快速模式只跳过压缩。
 10. 发 release 前用逐 blob sha 与 main 比对；token 用后立即撤销；清理 GitHub 产物时 `drop` 要带 `"sha": null`。
 11. 改动后跑本机可做的验证（YAML 解析、`py_compile`、模板替换）；容器构建 / ISO 流程明确标注"未在本机实测"，请用户在对应 Linux 机器上验证。
+12. 任何需要展开 / 解包的验证，先停下问用户要临时目录，不要自行用 `/tmp` 或项目目录；用户指定后再做，结束后清理自己产生的文件。
+
+## B8. Manjaro 官方 ISO 的四层 squashfs（2026-12-16）
+
+- 用户给的测试 ISO：`/mnt/E/迅雷下载/manjaro-i3-25.0.3-250609-linux612.iso`（3.8G）。与之前自建 Manjaro Base 的 `archiso` 单层 `airootfs.sfs` 完全不同。
+- 目录是 `manjaro/x86_64/`，里面有四层：`rootfs.sfs`（基础系统）、`desktopfs.sfs`（桌面应用/overlay）、`mhwdfs.sfs`（MHWD 驱动包仓库）、`livefs.sfs`（live 专用包 + calamares 配置），每层各有一个 `.md5`。
+- 引导参数：`misobasedir=manjaro misolabel=MANJARO_I3_2503`；内核在 `/BOOT/VMLINUZ_X86_64`，initramfs 是 `/BOOT/INITRAMFS_X86_64.IMG`。**没有 `.uuid` 标记文件**，卷标靠 `misolabel=` 传给 `/dev/disk/by-label/`。
+- 启动逻辑（查 ISO 内 `hooks/miso`，不要猜）：overlay lowerdir 顺序是 `livefs:mhwdfs:desktopfs:rootfs`（左高右低），`checksum=y` 时逐层 `md5sum -c <layer>.md5`，因此重压哪层就要重算哪层的 md5。`manjaro-tools-iso` 的 profile 把包分成 Packages-Root / Desktop / Mhwd / Live 四份，正好对应四层。
+- 实现：新增 `MANJARO_LAYERS` 常量和 model 字段；extract 逐层 unsquashfs 到独立目录；generate 逐层 mksquashfs + 重算 md5；Terminal 页新增层选择器；console 用 `active_root_directory` 进入所选层。包列表/移除仍只针对 rootfs 层，引导扫描加入 `BOOT/GRUB`，`misolabel=` 与卷标同步。
+- 版本 `2026.12.31-fedora1` 构建安装成功；远程验证四层与 md5 文件齐全。完整 GUI Generate + 新 ISO 启动仍未实测（SSH 无 display）。
+
+## B9. 切换 Manjaro 分层时虚拟环境重入导致 `Argument 0 does not allow None`（2026-12-16）
+
+- 现象：Terminal 页切换层选择器时，日志先出现 `Subscription to virtual environment entered signal already exists`，随后 `TypeError: Argument 0 does not allow None as a value`，apport 还因 `/var/crash` 权限不足抛出次生错误。
+- 根因：切换处理器在旧虚拟环境尚未完成退出时就 `exit_virtual_environment()` + `enter_virtual_environment()`。旧的 D-Bus `PropertiesChanged` 订阅和 `GLib.child_watch_add` 还在，新的 spawn 尚未给全局 `pseudo_terminal` 赋值；迟到的信号进入 `_entered_virtual_environment()`，把 `None` 传给 `Vte.Terminal.set_pty()`，PyGObject 报 `Argument 0 does not allow None as a value`（方法参数从 0 计数，指 `pty`）。
+- 修复：按用户决定收敛为"仅 rootfs 可定制"——setup 时只把 rootfs 加入层选择器并隐藏它，切换处理器只把选中项复位为 rootfs，不再退出/重入虚拟环境。同时在 `console.py` 里对 `pseudo_terminal is None` 和 `process_id is None` 加防御性早返回，避免任何竞态把 `None` 传给 Vte/GLib。
+- 版本 `2026.12.31-fedora2`；已构建安装到远程测试机并确认代码落地。
+- **注意：上面"仅 rootfs"的收敛是错误决定，后来已撤销。** 用户澄清"仅 rootfs 可定制"只是对现状的描述而非需求，层选择器必须恢复。真正根因与最终修复见 B10。
+
+## B10. `Argument 0 does not allow None` 的真正根因：退出回调竞态（2026-12-16）
+
+- 现象：恢复层选择器后，切换层仍报 `TypeError: Argument 0 does not allow None as a value`，且日志紧跟在 `Send bytes to terminal ... You have exited the virtual environment` 之后；apport 因 `/var/crash` 权限不足抛次生错误。fedora2~fedora7 反复加局部 `None` 防御都没根治。
+- 定位方法（不要靠猜）：
+  - 用对照测试确认报错文本来源：`GLib.spawn_close_pid(None)` / `GLib.source_remove(None)` / `GObject.signal_handler_disconnect(None, h)` 都产生 `Argument 0 does not allow None as a value`（参数从 0 计数，指第一个参数）。项目自身代码里没有直接调这些，说明异常来自 GLib/PyGObject 内部对信号与子进程的处理。
+  - PyGObject 的 `gi/_ossighelper.py` 里有 `GLib.source_remove(source_id)`；切换层时频繁 kill/spawn 子进程会让 SIGCHLD/wakeup 处理与 D-Bus 订阅拆除发生竞态。
+- 真正根因：切换处理器连续 `exit` + `enter`。旧虚拟环境的 `exited_virtual_environment` 回调可能在新环境 spawn 完成（`current_process_id` 更新）**之前**触发，此时按 pid 比较的守卫还拦不住；旧回调带着新的 `reenter=True` 又调用一次 `_enter_virtual_environment()`，造成重复 spawn 与订阅/子进程信号冲突。
+- 最终修复（`console.py`）：引入 `environment_generation` 代际哨兵——
+  - `enter_virtual_environment()` 开头 `environment_generation += 1`；
+  - `watch_virtual_environment()` 在 `spawn_finish()` 成功后给该 pty 打上 `pseudo_terminal.generation = environment_generation`；
+  - `exited_virtual_environment()` 发现 `pty.generation != environment_generation` 就判定为过期回调并早返回，再叠加原有 pid 守卫。
+  - 另装 `_cubic_excepthook`，把任何未捕获异常的**完整堆栈**写到 `/home/a/cubic_traceback.log`，避免再次只能靠猜。
+- 验证：真实 console 模块 + display :10 + 假 pkexec/start-console，25 轮高频 enter/exit 切换，未捕获异常 0。已安装 `2026.12.31-fedora8`，AST 校验通过，守卫代码确认落地。
+- 待用户实测：在 GUI 里真实切换层下拉框确认不再报错（SSH 无交互式 GUI，无法由助手完成）。
+
+
+## B11. 放弃 Manjaro 四层定制，改为四合一单镜像 + chroot 内核升级可选（2026-12-16）
+
+- 背景：用户最初选择"四层都可分别定制"，但实测发现只有 `rootfs` 层是完整系统（有 `/bin/bash`），`desktopfs`/`mhwdfs`/`livefs` 都是 overlay 增量层，单独作为 chroot 根目录时 systemd-nspawn 报 `exec(/bin/bash...) failed`，触发 entered/exited 回调无限重入（这就是切换层时死循环的根因，而非 B9/B10 的信号竞态）。用户最终决定务实处理：去掉四层定制，把四层合并成一个镜像；明确要求"不重新生成启动镜像和脚本，之前能启动就不要动"。
+- 关键调研结论（不要靠猜）：
+  - Manjaro `buildiso` 的四层为 `rootfs`（基础系统）、`desktopfs`（桌面/应用）、`mhwdfs`（MHWD 驱动）、`livefs`（仅 Live/Calamares）；overlay lowerdir 顺序 `livefs:mhwdfs:desktopfs:rootfs`，无 whiteout 文件。
+  - `hooks/miso` 的 `miso_mount_handler` 用 `for sfs in livefs mhwdfs desktopfs rootfs` **只挂载实际存在的 sfs**。因此只保留一个 `rootfs.sfs` 时，原 initramfs 与 grub 均无需改动即可启动——这是"不动启动镜像和脚本"能成立的前提。
+  - 引导参数 `misobasedir=manjaro misolabel=...`；grub 引用固定名 `/boot/vmlinuz-x86_64` 与 `/boot/initramfs-x86_64.img`。
+- 实现：
+  - 新增命令 `commands/merge-manjaro-layers`，按 rootfs→desktopfs→mhwdfs→livefs 顺序 `unsquashfs -force` 叠加到 `custom-root`（无 whiteout，覆盖等价于 overlay）。
+  - `extract_page.py`：Manjaro 分支改为调用上述命令合并解包到单一 `custom-root`；`_analyze_manjaro_layout` 只 include `rootfs.sfs` 及其 md5。
+  - `generate_page.py`：只把 `custom-root` 压成单个 `rootfs.sfs`；新增 `_remove_extra_manjaro_layers()` 删除其余三层 sfs/md5；`_update_manjaro_checksums()` 只重算 `rootfs.md5`；内核目标名的清理也覆盖 `initramfs*`。
+  - `prepare_page.py`：`calculate_vmlinuz_file_name()` / `calculate_initrd_file_name()` 在 Manjaro 布局下返回固定名 `vmlinuz-x86_64` / `initramfs-x86_64.img`，使 Kernel 页选中的内核（含 chroot 里 pacman 升级后 `mkinitcpio` 生成的 `vmlinuz-6.x` / `initramfs-6.x.img`）写回 grub 引用的启动名。
+  - `terminal_page.py`：层选择下拉框隐藏、切换处理器改为 no-op；`configuration.py`：层状态不再含 `directory` 字段。
+  - chroot 升级内核后需用户在 chroot 内执行 `mkinitcpio -P` 生成 initramfs，才能在 Kernel 页选到新内核。
+- 版本 `2027.01.01-fedora1`，已构建安装到远程测试机。远程 POC 已确认四层合并视图完整（bash、1150 个 pacman 包数据库、桌面应用齐全，约 7.3G）；用户要求不再由助手验证完整 Generate/启动，改由用户手动验证。

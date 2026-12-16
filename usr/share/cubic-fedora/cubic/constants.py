@@ -182,6 +182,10 @@ DISTRO_FAMILY_DEBIAN = 'debian'  # Ubuntu, Debian, Linux Mint, Pop!_OS, etc.
 DISTRO_FAMILY_FEDORA = 'fedora'  # Fedora, CentOS Stream, RHEL, etc.
 DISTRO_FAMILY_ARCH = 'arch'      # Arch Linux, Manjaro, and other archiso-based disks.
 
+# Manjaro ISOs built by manjaro-tools-iso use four layered squashfs
+# images. Overlay lowerdir order: livefs:mhwdfs:desktopfs:rootfs.
+MANJARO_LAYERS = ('rootfs', 'desktopfs', 'mhwdfs', 'livefs')
+
 ########################################################################
 # Status
 ########################################################################
