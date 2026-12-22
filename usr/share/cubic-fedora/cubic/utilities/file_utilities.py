@@ -1506,7 +1506,13 @@ def read_mime_type(full_file_path):
         # inode/directory
         mime_type = 'directory'
     else:
-        mime_info = magic.from_file(full_file_path, True)
+        # python-magic (Debian/Arch) provides from_file(); Fedora's
+        # python3-file-magic provides detect_from_filename().mime_type.
+        if hasattr(magic, 'from_file'):
+            mime_info = magic.from_file(full_file_path, True)
+        else:
+            detected = magic.detect_from_filename(full_file_path)
+            mime_info = detected.mime_type if detected else None
         if mime_info:
             mime_type, mime_subtype = mime_info.split(os.path.sep)
             if mime_type == 'application' and mime_subtype == 'octet-stream' and os.path.getsize(full_file_path) == 1:

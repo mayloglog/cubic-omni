@@ -11,7 +11,7 @@ Requires:       python3
 Requires:       python3-gobject
 Requires:       gtk3
 Requires:       gtksourceview4
-Requires:       vte2.91
+Requires:       vte291
 Requires:       polkit
 Requires:       rsync
 Requires:       squashfs-tools
@@ -20,6 +20,16 @@ Requires:       systemd
 Requires:       rpm
 Requires:       isomd5sum
 Requires:       binwalk
+Requires:       python3-argcomplete
+Requires:       python3-pexpect
+Requires:       python3-psutil
+Requires:       python3-pyinotify
+Requires:       python3-pyyaml
+Requires:       python3-file-magic
+Requires:       python3-packaging
+Requires:       python3-pydbus
+Requires:       python3-pyicu
+Requires:       python3-zstandard
 
 %description
 Cubic-Fedora (Cubic_fedora) is the Fedora branch of Cubic. It supports the

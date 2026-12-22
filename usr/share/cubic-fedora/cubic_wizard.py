@@ -103,7 +103,7 @@ if arguments.version:
 
 try:
 
-    version = constructor.get_package_version('cubic')
+    version = constructor.get_package_version('cubic-fedora')
     display_version = constructor.get_display_version(version)
     urls = constructor.decode_object(CUBIC_URLS)
     website = urls[CUBIC_WEBSITE]
@@ -112,7 +112,7 @@ try:
     logger.verbose = arguments.verbose
     logger.log = arguments.log
 
-    logger.log_title('Cubic-Fedora - Custom Fedora ISO Creator')
+    logger.log_title('Cubic-Fedora - Custom Fedora / Ubuntu / Arch ISO Creator')
 
     logger.log_value('Cubic-Fedora version', display_version)
     logger.log_value('Copyright', CUBIC_COPYRIGHT)

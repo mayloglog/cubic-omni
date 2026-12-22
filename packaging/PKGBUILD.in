@@ -6,9 +6,13 @@ arch=('any')
 url='https://github.com/mayloglog/cubic_fedora'
 license=('GPL3')
 depends=('python' 'python-gobject' 'gtk3' 'gtksourceview4' 'vte3'
-         'polkit' 'rsync' 'squashfs-tools' 'libisoburn' 'systemd' 'rpm')
+         'polkit' 'rsync' 'squashfs-tools' 'libisoburn' 'systemd' 'rpm'
+         'python-argcomplete' 'python-pexpect' 'python-psutil'
+         'python-pyinotify' 'python-yaml' 'python-magic'
+         'python-packaging' 'python-pydbus' 'python-pyicu')
 makedepends=()
-optdepends=('isomd5sum: Fedora media-check support')
+optdepends=('python-zstandard: zstd initramfs decompression fallback'
+            'isomd5sum: Fedora media-check support')
 # CI substitutes the source entry below with the locally generated source
 # tarball; for a manual build you can point it at a tarball or a git+ URL.
 source=("@SOURCE@")

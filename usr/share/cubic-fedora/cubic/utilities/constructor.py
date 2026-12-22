@@ -461,11 +461,11 @@ def get_package_version(package_name, root_directory=os.path.sep):
     package_name : str
         The name of the package.
     root_directory : str
-        Optional root directory of "var/lib/dpkg" (the dpkg database).
-        The default value is "/", which will get the version of the
-        specified package installed on the host system. Use
+        Optional root directory of the package database (dpkg, rpm, or
+        pacman). The default value is "/", which will get the version of
+        the specified package installed on the host system. Use
         model.project.custom_root_directory to get the version of the
-        specified package installed on the on the custom OS.
+        specified package installed on the custom OS.
 
     Returns:
     : str
@@ -478,10 +478,33 @@ def get_package_version(package_name, root_directory=os.path.sep):
     # only support the --admindir option (dpkg package 1.20.9ubuntu2.2
     # and lower).
     admin_directory = os.path.join(root_directory, 'var/lib/dpkg')
-    command = 'dpkg-query --admindir="%s" --show --showformat="${Version}\n" "%s"' % (admin_directory, package_name)
-    result, exit_status, signal_status = execute_synchronous(command)
+    if os.path.isdir(admin_directory):
+        command = 'dpkg-query --admindir="%s" --show --showformat="${Version}\n" "%s"' % (admin_directory, package_name)
+        result, exit_status, signal_status = execute_synchronous(command)
+        if exit_status == OK and result:
+            return result
 
-    return result if exit_status == OK else None
+    # Fedora / RHEL: rpmdb moved from /var/lib/rpm to
+    # /usr/lib/sysimage/rpm in recent Fedora releases.
+    for rpm_directory in ('usr/lib/sysimage/rpm', 'var/lib/rpm'):
+        dbpath = os.path.join(root_directory, rpm_directory)
+        if os.path.isdir(dbpath):
+            command = 'rpm --dbpath="%s" -q --qf "%%{VERSION}-%%{RELEASE}\n" "%s"' % (dbpath, package_name)
+            result, exit_status, signal_status = execute_synchronous(command)
+            if exit_status == OK and result:
+                return result
+
+    # Arch / Manjaro: pacman -Q prints "<name> <version>".
+    pacman_directory = os.path.join(root_directory, 'var/lib/pacman')
+    if os.path.isdir(pacman_directory):
+        command = 'pacman --dbpath="%s" -Q "%s"' % (pacman_directory, package_name)
+        result, exit_status, signal_status = execute_synchronous(command)
+        if exit_status == OK and result:
+            parts = result.split()
+            if len(parts) > 1:
+                return parts[1]
+
+    return None
 
 
 '''

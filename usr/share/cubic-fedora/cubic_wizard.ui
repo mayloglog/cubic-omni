@@ -36,7 +36,7 @@
     <property name="program-name">Cubic-Fedora</property>
     <!-- Major Revisions © 2015, 2020, 2024 PJ Singh-->
     <property name="copyright" translatable="yes">©2015-present PJ Singh. All rights reserved.</property>
-    <property name="comments" translatable="yes">Custom Fedora ISO Creator (Fedora Edition).
+    <property name="comments" translatable="yes">Custom Fedora / Ubuntu / Arch ISO Creator (Fedora Edition).
 Based on Cubic by PJ Singh (https://github.com/PJ-Singh-001/Cubic).</property>
     <property name="website">https://github.com/mayloglog/cubic_fedora</property>
     <property name="website-label" translatable="yes">Cubic-Fedora Website</property>
@@ -231,7 +231,7 @@ PJ Singh (original author of Cubic)</property>
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
                 <property name="label" translatable="yes">&lt;b&gt;Cubic-Fedora&lt;/b&gt;
-&lt;small&gt;Custom Fedora ISO Creator&lt;/small&gt;</property>
+&lt;small&gt;Custom Fedora / Ubuntu / Arch ISO Creator&lt;/small&gt;</property>
                 <property name="use-markup">True</property>
                 <property name="justify">center</property>
               </object>

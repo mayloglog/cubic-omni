@@ -13,9 +13,9 @@ Help on this Page = 本页帮助
 Cubic-Fedora Version = Cubic-Fedora 版本
 This project was created using a previous version of Cubic-Fedora. = 此项目由旧版本的 Cubic-Fedora 创建。
 Remove the Cubic-Fedora project configuration. = 移除 Cubic-Fedora 项目配置。
-<b>Cubic</b>\n<small>Custom Ubuntu ISO Creator</small> = <b>Cubic-Fedora</b>\n<small>自定义 Fedora ISO 制作器</small>
-Custom Fedora ISO Creator = 自定义 Fedora ISO 制作器
-Custom Fedora ISO Creator (Fedora Edition) = 自定义 Fedora ISO 制作器（Fedora 版）
+<b>Cubic-Fedora</b>\n<small>Custom Fedora / Ubuntu / Arch ISO Creator</small> = <b>Cubic-Fedora</b>\n<small>自定义 Fedora / Ubuntu / Arch ISO 制作器</small>
+Custom Fedora / Ubuntu / Arch ISO Creator = 自定义 Fedora / Ubuntu / Arch ISO 制作器
+Custom Fedora / Ubuntu / Arch ISO Creator (Fedora Edition) = 自定义 Fedora / Ubuntu / Arch ISO 制作器（Fedora 版）
 
 # ---- 通用按钮与操作 ----
 ❬Back = ❬返回

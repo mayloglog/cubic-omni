@@ -533,7 +533,7 @@ def validate_page():
         # Temporarily disable verbose mode, if it is on.
         verbose, logger.verbose = logger.verbose, False
         # Write the application title to the log file (only).
-        logger.log_title('Cubic - Custom Ubuntu ISO Creator')
+        logger.log_title('Cubic-Fedora - Custom Fedora / Ubuntu / Arch ISO Creator')
         # Reset verbose mode to previous value.
         logger.verbose = verbose
         logger.log_value('The log file is', logger.log_file)
