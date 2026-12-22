@@ -2,7 +2,7 @@
 debian/*.debhelper
 debian/*.substvars
 debian/files
-debian/cubic-fedora/
+debian/cubic-omni/
 debian/.debhelper/
 *.deb
 *.buildinfo

@@ -1,4 +1,4 @@
-Source:             cubic-fedora
+Source:             cubic-omni
 Section:            admin
 Priority:           optional
 Maintainer:         Fedora Edition <fedora@example.com>
@@ -69,10 +69,10 @@ Build-Depends:
 #                   Required for xorriso
                     xorriso (>=1.4.8)
 X-Python3-Version:  >= 3.6
-Vcs-Git:            https://github.com/mayloglog/cubic_fedora.git
-Homepage:           https://github.com/mayloglog/cubic_fedora
+Vcs-Git:            https://github.com/mayloglog/cubic-omni.git
+Homepage:           https://github.com/mayloglog/cubic-omni
 
-Package:            cubic-fedora
+Package:            cubic-omni
 Architecture:       all
 Depends:
                     ${misc:Depends},
@@ -141,12 +141,12 @@ Depends:
                     systemd-container (>=237),
 #                   Required for xorriso
                     xorriso (>=1.4.8)
-Description: Wizard to create a customized Ubuntu and Fedora Live ISO image.
-  Cubic Fedora (Cubic_fedora) is a GUI wizard to create a customized Live ISO
-  image for Ubuntu, Debian, and Fedora based distributions. It is the Fedora
-  edition of Cubic (Custom Ubuntu ISO Creator), and is packaged as
-  "cubic-fedora" so that it can be installed side by side with the original
-  "cubic" package. Cubic Fedora permits effortless navigation through the ISO
+Description: Wizard to create a customized Ubuntu / Fedora / Arch Live ISO image.
+  Cubic Omni (Cubic_Omni) is a GUI wizard to create a customized Live ISO
+  image for Ubuntu/Debian, Fedora/RHEL, and Arch/Manjaro based distributions.
+  It is a fork of Cubic (Custom Ubuntu ISO Creator), and is packaged as
+  "cubic-omni" so that it can be installed side by side with the original
+  "cubic" package. Cubic Omni permits effortless navigation through the ISO
   customization steps and features an integrated virtual command line
   environment to customize the Linux file system. You can create new
   customization projects or modify existing projects. Important parameters

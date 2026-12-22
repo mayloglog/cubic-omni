@@ -1,9 +1,9 @@
-pkgname=cubic-fedora
+pkgname=cubic-omni
 pkgver=@VERSION@
 pkgrel=@RELEASE@
-pkgdesc='Wizard to create customized Fedora / Ubuntu Live ISOs (Cubic fork)'
+pkgdesc='Wizard to create customized Ubuntu / Fedora / Arch Live ISOs (Cubic fork)'
 arch=('any')
-url='https://github.com/mayloglog/cubic_fedora'
+url='https://github.com/mayloglog/cubic-omni'
 license=('GPL3')
 depends=('python' 'python-gobject' 'gtk3' 'gtksourceview4' 'vte3'
          'polkit' 'rsync' 'squashfs-tools' 'libisoburn' 'systemd' 'rpm'
@@ -19,7 +19,7 @@ source=("@SOURCE@")
 sha256sums=('SKIP')
 
 package() {
-  cd "$srcdir/cubic-fedora-$pkgver"
+  cd "$srcdir/cubic-omni-$pkgver"
 
   install -d -m 755 "$pkgdir/usr/share/$pkgname"
   cp -a usr/share/$pkgname/. "$pkgdir/usr/share/$pkgname/"

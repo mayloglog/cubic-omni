@@ -11,12 +11,12 @@ sudo pacman -S --needed base-devel git
 `PKGBUILD`:
 
 ```bash
-pkgname=cubic-fedora
+pkgname=cubic-omni
 pkgver=2026.12.28
 pkgrel=1
 pkgdesc='Wizard to create customized Fedora / Ubuntu Live ISOs (Cubic fork)'
 arch=('any')
-url='https://github.com/mayloglog/cubic_fedora'
+url='https://github.com/mayloglog/cubic-omni'
 license=('GPL3')
 depends=('python' 'python-gobject' 'gtk3' 'gtksourceview4' 'vte3'
          'polkit' 'rsync' 'squashfs-tools' 'libisoburn' 'systemd' 'rpm')
@@ -58,12 +58,12 @@ sudo pacman -S --needed base-devel git
 `PKGBUILD`：
 
 ```bash
-pkgname=cubic-fedora
+pkgname=cubic-omni
 pkgver=2026.12.28
 pkgrel=1
 pkgdesc='Wizard to create customized Fedora / Ubuntu Live ISOs (Cubic fork)'
 arch=('any')
-url='https://github.com/mayloglog/cubic_fedora'
+url='https://github.com/mayloglog/cubic-omni'
 license=('GPL3')
 depends=('python' 'python-gobject' 'gtk3' 'gtksourceview4' 'vte3'
          'polkit' 'rsync' 'squashfs-tools' 'libisoburn' 'systemd' 'rpm')

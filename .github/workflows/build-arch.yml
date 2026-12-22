@@ -24,7 +24,7 @@ jobs:
           pacman-key --populate archlinux >/dev/null 2>&1 || true
           pacman -Syu --noconfirm --needed git
 
-      # Historical note: an early commit stored usr/bin/cubic-fedora as a
+      # Historical note: an early commit stored usr/bin/cubic-omni as a
       # git symlink (mode 120000) whose blob is the 12 KB launcher source
       # itself. On Linux, git tries to create a real symlink with that blob
       # as the target and fails with "File name too long". Disabling symlink
@@ -39,24 +39,24 @@ jobs:
       - name: Normalize launcher file
         run: |
           set -euo pipefail
-          if [ -L usr/bin/cubic-fedora ]; then
-            echo "usr/bin/cubic-fedora is a symlink; a regular file is required" >&2
+          if [ -L usr/bin/cubic-omni ]; then
+            echo "usr/bin/cubic-omni is a symlink; a regular file is required" >&2
             exit 1
           fi
-          chmod 0755 usr/bin/cubic-fedora
-          head -n 1 usr/bin/cubic-fedora | grep -q '^#!.*python3' || {
-            echo "usr/bin/cubic-fedora does not look like the Python launcher" >&2
+          chmod 0755 usr/bin/cubic-omni
+          head -n 1 usr/bin/cubic-omni | grep -q '^#!.*python3' || {
+            echo "usr/bin/cubic-omni does not look like the Python launcher" >&2
             exit 1
           }
-          echo "Launcher looks good: $(wc -c < usr/bin/cubic-fedora) bytes"
+          echo "Launcher looks good: $(wc -c < usr/bin/cubic-omni) bytes"
 
       - name: Determine package version
         id: version
         run: |
           set -euo pipefail
           header=$(sed -n '1p' debian/changelog)
-          upstream=$(printf '%s\n' "$header" | sed -n 's/^cubic-fedora (\([^-]*\)-[^)]*).*/\1/p')
-          suffix=$(printf '%s\n' "$header" | sed -n 's/^cubic-fedora ([^-]*-\([^)]*\)).*/\1/p')
+          upstream=$(printf '%s\n' "$header" | sed -n 's/^cubic-omni (\([^-]*\)-[^)]*).*/\1/p')
+          suffix=$(printf '%s\n' "$header" | sed -n 's/^cubic-omni ([^-]*-\([^)]*\)).*/\1/p')
           test -n "$upstream" || { echo "Cannot parse version from debian/changelog" >&2; exit 1; }
           release=$(printf '%s' "$suffix" | tr -cd '0-9')
           test -n "$release" || release=1
@@ -74,9 +74,9 @@ jobs:
           id builder >/dev/null 2>&1 || useradd -m -s /bin/bash builder
           builddir=/home/builder/build
           install -d -o builder -g builder "$builddir"
-          tarball="cubic-fedora-${VERSION}.tar.gz"
+          tarball="cubic-omni-${VERSION}.tar.gz"
           tar -czf "$builddir/$tarball" \
-            --transform "s,^,cubic-fedora-${VERSION}/," \
+            --transform "s,^,cubic-omni-${VERSION}/," \
             usr README.md debian/copyright
           sed -e "s/@VERSION@/${VERSION}/g" \
               -e "s/@RELEASE@/${RELEASE}/g" \
@@ -93,7 +93,7 @@ jobs:
 
           chown -R builder:builder "$builddir"
           runuser -u builder -- bash -c "cd '$builddir' && makepkg --noconfirm"
-          pkg=$(find "$builddir" -maxdepth 1 -type f -name 'cubic-fedora-*.pkg.tar.*' -print -quit)
+          pkg=$(find "$builddir" -maxdepth 1 -type f -name 'cubic-omni-*.pkg.tar.*' -print -quit)
           test -n "$pkg" || { echo "No Arch package was produced" >&2; exit 1; }
           echo "Built: $pkg"
           bsdtar -tf "$pkg" >/dev/null
@@ -103,7 +103,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: cubic-fedora-arch
+          name: cubic-omni-arch
           path: artifacts/*
           if-no-files-found: error
           retention-days: 1

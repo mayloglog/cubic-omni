@@ -1,11 +1,18 @@
-cubic-fedora (2027.01.01-fedora2) noble; urgency=low
+cubic-omni (2027.01.01-omni1) noble; urgency=low
+
+  * Rename project from Cubic-Fedora to Cubic-Omni, reflecting support for
+    Ubuntu/Debian, Fedora/RHEL and Arch/Manjaro Live ISOs.
+
+ -- Fedora Edition <fedora@example.com>  Tue, 22 Dec 2026 14:46:00 +0800
+
+cubic-omni (2027.01.01-fedora2) noble; urgency=low
 
   * Fix UnboundLocalError when logging completion of Manjaro layered
     extraction; report the merged layer names instead.
 
  -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 17:25:00 +0800
 
-cubic-fedora (2027.01.01-fedora1) noble; urgency=low
+cubic-omni (2027.01.01-fedora1) noble; urgency=low
 
   * Merge Manjaro's four squashfs layers into a single rootfs.sfs; keep
     the original initramfs and grub boot files unchanged.
@@ -14,45 +21,45 @@ cubic-fedora (2027.01.01-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 17:10:00 +0800
 
-cubic-fedora (2026.12.31-fedora8) noble; urgency=low
+cubic-omni (2026.12.31-fedora8) noble; urgency=low
 
   * Guard stale virtual environment exit callbacks by generation to
     eliminate the double-spawn race during layer switches.
 
  -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 16:52:00 +0800
 
-cubic-fedora (2026.12.31-fedora7) noble; urgency=low
+cubic-omni (2026.12.31-fedora7) noble; urgency=low
 
   * Ignore stale virtual environment exit callbacks after a layer switch.
   * Log full Python tracebacks to diagnose GI argument errors.
 
  -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 16:42:00 +0800
 
-cubic-fedora (2026.12.31-fedora6) noble; urgency=low
+cubic-omni (2026.12.31-fedora6) noble; urgency=low
 
   * Guard virtual environment spawn and child-watch callbacks against GI argument errors.
 
  -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 16:35:00 +0800
 
-cubic-fedora (2026.12.31-fedora5) noble; urgency=low
+cubic-omni (2026.12.31-fedora5) noble; urgency=low
 
   * Restore Manjaro layer state when reopening a project.
 
  -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 16:32:00 +0800
 
-cubic-fedora (2026.12.31-fedora4) noble; urgency=low
+cubic-omni (2026.12.31-fedora4) noble; urgency=low
 
   * Restore the Manjaro layer selector.
 
  -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 16:29:00 +0800
 
-cubic-fedora (2026.12.31-fedora3) noble; urgency=low
+cubic-omni (2026.12.31-fedora3) noble; urgency=low
 
   * Minor version bump.
 
  -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 16:24:00 +0800
 
-cubic-fedora (2026.12.31-fedora2) noble; urgency=low
+cubic-omni (2026.12.31-fedora2) noble; urgency=low
 
   * Restrict Manjaro customization to the rootfs layer and disable layer
     switching, which could reenter the virtual environment before the
@@ -62,7 +69,7 @@ cubic-fedora (2026.12.31-fedora2) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 16:25:00 +0800
 
-cubic-fedora (2026.12.31-fedora1) noble; urgency=low
+cubic-omni (2026.12.31-fedora1) noble; urgency=low
 
   * Added support for Manjaro ISOs built by manjaro-tools-iso with layered
     squashfs images (rootfs / desktopfs / mhwdfs / livefs). Each layer is
@@ -73,7 +80,7 @@ cubic-fedora (2026.12.31-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 15:45:00 +0800
 
-cubic-fedora (2026.12.30-fedora1) noble; urgency=low
+cubic-omni (2026.12.30-fedora1) noble; urgency=low
 
   * Added Arch family (archiso) disk support: Arch Linux, Manjaro, and other
     archiso-based ISOs can now be customized end to end. The distribution
@@ -87,7 +94,7 @@ cubic-fedora (2026.12.30-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Wed, 16 Dec 2026 14:30:00 +0800
 
-cubic-fedora (2026.12.29-fedora1) noble; urgency=low
+cubic-omni (2026.12.29-fedora1) noble; urgency=low
 
   * Fedora family disks now support the package removal list on the Packages
     page. Previously Fedora disks always showed "no packages" because the
@@ -100,7 +107,7 @@ cubic-fedora (2026.12.29-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Tue, 15 Dec 2026 17:40:00 +0800
 
-cubic-fedora (2026.12.28-fedora1) noble; urgency=low
+cubic-omni (2026.12.28-fedora1) noble; urgency=low
 
   * Live initramfs protection now applies to every disk whose boot
     configuration uses root=live:..., not only to the Fedora family.
@@ -115,7 +122,7 @@ cubic-fedora (2026.12.28-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Thu, 03 Dec 2026 17:38:12 +0800
 
-cubic-fedora (2026.12.27-fedora1) noble; urgency=low
+cubic-omni (2026.12.27-fedora1) noble; urgency=low
 
   * Renamed the misspelled distribution name to "Fedora" throughout the
     project. The wrong spelling appeared in the source code comments, the
@@ -130,7 +137,7 @@ cubic-fedora (2026.12.27-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Thu, 26 Nov 2026 16:03:43 +0800
 
-cubic-fedora (2026.12.26-fedora1) noble; urgency=low
+cubic-omni (2026.12.26-fedora1) noble; urgency=low
 
   * Fixed chroot kernel generation still producing a non-live initramfs.
     Fedora kernel releases such as "7.3.4-300.fc45.x86_64" were truncated
@@ -143,7 +150,7 @@ cubic-fedora (2026.12.26-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Thu, 26 Nov 2026 15:34:40 +0800
 
-cubic-fedora (2026.12.25-fedora1) noble; urgency=low
+cubic-omni (2026.12.25-fedora1) noble; urgency=low
 
   * Fixed Fedora ISOs still stopping in dracut with "Don't know how to
     handle 'root=live:CDLABEL=...'": Isolinux boot configurations use
@@ -157,7 +164,7 @@ cubic-fedora (2026.12.25-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Thu, 26 Nov 2026 15:26:07 +0800
 
-cubic-fedora (2026.12.24-fedora1) noble; urgency=low
+cubic-omni (2026.12.24-fedora1) noble; urgency=low
 
   * Fixed generated ISOs stopping in dracut with "Don't know how to handle
     'root=live:CDLABEL=...'" when a chroot kernel was selected. Cubic now
@@ -167,7 +174,7 @@ cubic-fedora (2026.12.24-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Thu, 26 Nov 2026 15:18:19 +0800
 
-cubic-fedora (2026.12.23-fedora1) noble; urgency=low
+cubic-omni (2026.12.23-fedora1) noble; urgency=low
 
   * Fixed a crash when entering the Generate page ("TypeError: object of
     type 'TreeModelRow' has no len()"): the selected kernel's source
@@ -175,22 +182,22 @@ cubic-fedora (2026.12.23-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Thu, 26 Nov 2026 15:08:28 +0800
 
-cubic-fedora (2026.12.22-fedora1) noble; urgency=low
+cubic-omni (2026.12.22-fedora1) noble; urgency=low
 
   * Fixed a second startup failure ("TypeError: 'NoneType' object is not
     iterable" while loading mime.types) by pointing the application
-    resource directory to /usr/share/cubic-fedora instead of /usr/bin.
+    resource directory to /usr/share/cubic-omni instead of /usr/bin.
 
  -- Fedora Edition <fedora@example.com>  Thu, 26 Nov 2026 15:01:54 +0800
 
-cubic-fedora (2026.12.21-fedora1) noble; urgency=low
+cubic-omni (2026.12.21-fedora1) noble; urgency=low
 
   * Fixed startup failure "ModuleNotFoundError: No module named 'cubic'" by
-    adding /usr/share/cubic-fedora to the launcher's Python module path.
+    adding /usr/share/cubic-omni to the launcher's Python module path.
 
  -- Fedora Edition <fedora@example.com>  Thu, 26 Nov 2026 14:59:03 +0800
 
-cubic-fedora (2026.12.20-fedora1) noble; urgency=low
+cubic-omni (2026.12.20-fedora1) noble; urgency=low
 
   * Added manual selection of the kernel source on the Kernel page:
     - The kernel list can now be switched between the original ISO
@@ -226,7 +233,7 @@ cubic-fedora (2026.12.20-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Thu, 26 Nov 2026 14:52:22 +0800
 
-cubic-fedora (2026.12.18-fedora1) noble; urgency=low
+cubic-omni (2026.12.18-fedora1) noble; urgency=low
 
   * Added automatic correction of the live media boot parameters for
     the Fedora family, fixing the hang after startup ("systemd(1):
@@ -258,7 +265,7 @@ cubic-fedora (2026.12.18-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Mon, 24 Nov 2026 18:00:00 +0000
 
-cubic-fedora (2026.12.17-fedora1) noble; urgency=low
+cubic-omni (2026.12.17-fedora1) noble; urgency=low
 
   * Completed the boot fix for Fedora family disks: regenerate the
     media check MD5 checksum after creating the disk image.
@@ -278,7 +285,7 @@ cubic-fedora (2026.12.17-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Mon, 24 Nov 2026 15:10:00 +0000
 
-cubic-fedora (2026.12.16-fedora1) noble; urgency=low
+cubic-omni (2026.12.16-fedora1) noble; urgency=low
 
   * Replaced the boot configuration label rewriting with an automatic
     volume id correction (Fedora family):
@@ -304,7 +311,7 @@ cubic-fedora (2026.12.16-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Mon, 24 Nov 2026 15:30:00 +0000
 
-cubic-fedora (2026.12.15-fedora1) noble; urgency=low
+cubic-omni (2026.12.15-fedora1) noble; urgency=low
 
   * Fixed the crash when selecting the original ISO ("NameError: name
     'model' is not defined" in construct_custom_iso_volume_id):
@@ -318,7 +325,7 @@ cubic-fedora (2026.12.15-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Mon, 24 Nov 2026 14:10:00 +0000
 
-cubic-fedora (2026.12.14-fedora1) noble; urgency=low
+cubic-omni (2026.12.14-fedora1) noble; urgency=low
 
   * Fixed the dracut emergency shell on the second generated disk
     image ("Warning: /dev/disk/by-label/Fedora-Cimm-Live-45 does not
@@ -348,7 +355,7 @@ cubic-fedora (2026.12.14-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Mon, 24 Nov 2026 17:30:00 +0000
 
-cubic-fedora (2026.12.13-fedora1) noble; urgency=low
+cubic-omni (2026.12.13-fedora1) noble; urgency=low
 
   * Fixed the dracut emergency shell when booting the generated disk
     image ("Warning: /dev/disk/by-label/... does not exist"):
@@ -371,7 +378,7 @@ cubic-fedora (2026.12.13-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Mon, 24 Nov 2026 16:30:00 +0000
 
-cubic-fedora (2026.12.12-fedora1) noble; urgency=low
+cubic-omni (2026.12.12-fedora1) noble; urgency=low
 
   * Fixed the VirtualBox boot failure of the generated disk image
     ("file '/initrd' not found"):
@@ -394,7 +401,7 @@ cubic-fedora (2026.12.12-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Mon, 24 Nov 2026 15:30:00 +0000
 
-cubic-fedora (2026.12.11-fedora1) noble; urgency=low
+cubic-omni (2026.12.11-fedora1) noble; urgency=low
 
   * Fixed the remaining "Custom Ubuntu ISO Creator" subtitle in the
     window header (it now reads "Custom Fedora ISO Creator").
@@ -412,11 +419,11 @@ cubic-fedora (2026.12.11-fedora1) noble; urgency=low
     (used by the popover menu items), while explicitly skipping
     editable widgets.
   * The Simplified Chinese translation keys were synchronized with the
-    renamed "Cubic-Fedora" user interface texts.
+    renamed "Cubic-Omni" user interface texts.
 
  -- Fedora Edition <fedora@example.com>  Mon, 24 Nov 2026 14:00:00 +0000
 
-cubic-fedora (2026.12.10-fedora1) noble; urgency=low
+cubic-omni (2026.12.10-fedora1) noble; urgency=low
 
   * Fixed the hang after selecting the kernel and clicking Next:
     - On Fedora 45 disks, no boot configuration files matched the boot
@@ -444,7 +451,7 @@ cubic-fedora (2026.12.10-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Mon, 24 Nov 2026 12:30:00 +0000
 
-cubic-fedora (2026.12.9-fedora1) noble; urgency=low
+cubic-omni (2026.12.9-fedora1) noble; urgency=low
 
   * Fixed the "The command was not found or was not executable: rpm"
     error on the Prepare page:
@@ -454,7 +461,7 @@ cubic-fedora (2026.12.9-fedora1) noble; urgency=low
       clear error message ("Please install it (sudo apt install rpm)
       and try again") instead of a pexpect exception.
   * Updated the About dialog and the links:
-    - Website: https://github.com/mayloglog/cubic_fedora
+    - Website: https://github.com/mayloglog/cubic-omni
     - Author: maylog
   * Added internationalization (i18n) support:
     - Translations are stored as plain text files in the
@@ -468,12 +475,12 @@ cubic-fedora (2026.12.9-fedora1) noble; urgency=low
       file does not exist for the language, the original English texts
       are displayed.
   * All visible "Cubic" texts in the user interface were renamed to
-    "Cubic-Fedora" (the About dialog, the window header, the menu, the
+    "Cubic-Omni" (the About dialog, the window header, the menu, the
     page headers, and the file chooser titles).
 
  -- Fedora Edition <fedora@example.com>  Mon, 24 Nov 2026 11:30:00 +0000
 
-cubic-fedora (2026.12.8-fedora1) noble; urgency=low
+cubic-omni (2026.12.8-fedora1) noble; urgency=low
 
   * Supported the "tree" live image layout of Fedora 45 (the LiveOS
     image, although it may be named squashfs.img, is an EROFS or
@@ -505,7 +512,7 @@ cubic-fedora (2026.12.8-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Mon, 24 Nov 2026 10:00:00 +0000
 
-cubic-fedora (2026.12.7-fedora1) noble; urgency=low
+cubic-omni (2026.12.7-fedora1) noble; urgency=low
 
   * Improved the visibility of the extraction progress, so that a slow
     target disk can be told apart from a stalled process:
@@ -525,7 +532,7 @@ cubic-fedora (2026.12.7-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Mon, 23 Nov 2026 22:00:00 +0000
 
-cubic-fedora (2026.12.6-fedora1) noble; urgency=low
+cubic-omni (2026.12.6-fedora1) noble; urgency=low
 
   * Fixed the extraction failure "Can't find a valid SQUASHFS
     superblock" on Fedora 45 disks:
@@ -552,7 +559,7 @@ cubic-fedora (2026.12.6-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Mon, 23 Nov 2026 21:00:00 +0000
 
-cubic-fedora (2026.12.5-fedora1) noble; urgency=low
+cubic-omni (2026.12.5-fedora1) noble; urgency=low
 
   * Hardened all long running processes against "getcwd(): No such
     file or directory" failures (rsync code 3):
@@ -561,13 +568,13 @@ cubic-fedora (2026.12.5-fedora1) noble; urgency=low
       of the spawned process to the root directory (which always
       exists), instead of inheriting the working directory of the
       application.
-  * Note: verify the running version with "cubic-fedora -V" before
+  * Note: verify the running version with "cubic-omni -V" before
     troubleshooting; the startup console output should also include
     "The working directory was changed to ...".
 
  -- Fedora Edition <fedora@example.com>  Mon, 23 Nov 2026 20:00:00 +0000
 
-cubic-fedora (2026.12.4-fedora1) noble; urgency=low
+cubic-omni (2026.12.4-fedora1) noble; urgency=low
 
   * Fixed the rsync failure ("getcwd(): No such file or directory",
     rsync code 3) at the start of the copy step:
@@ -583,7 +590,7 @@ cubic-fedora (2026.12.4-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Mon, 23 Nov 2026 19:20:00 +0000
 
-cubic-fedora (2026.12.3-fedora1) noble; urgency=low
+cubic-omni (2026.12.3-fedora1) noble; urgency=low
 
   * Fixed the analysis failure on Fedora 45 disks:
     - The boot files (casper directory) may not be identifiable on
@@ -608,13 +615,13 @@ cubic-fedora (2026.12.3-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Mon, 23 Nov 2026 18:10:00 +0000
 
-cubic-fedora (2026.12.2-fedora1) noble; urgency=low
+cubic-omni (2026.12.2-fedora1) noble; urgency=low
 
   * Fixed the long hang at the start of the extract step:
     - The unmount-root command was missing from the polkit policy, so
       pkexec fell back to the default administrator authorization for
       every extraction, which blocked the extract step. Added the
-      "cubic-fedora.unmount-root" action to the policy.
+      "cubic-omni.unmount-root" action to the policy.
     - The unmount_fedora_root() function now skips the pkexec
       invocation entirely when the mount information file does not
       exist (the first extraction, and all Debian family projects).
@@ -632,9 +639,9 @@ cubic-fedora (2026.12.2-fedora1) noble; urgency=low
 
  -- Fedora Edition <fedora@example.com>  Mon, 23 Nov 2026 17:30:00 +0000
 
-cubic-fedora (2026.12.1-fedora1) noble; urgency=low
+cubic-omni (2026.12.1-fedora1) noble; urgency=low
 
-  * Fedora edition fork, packaged as "cubic-fedora" so that it can be
+  * Fedora edition fork, packaged as "cubic-omni" so that it can be
     installed side by side with the original "cubic" package.
   * Added support for Fedora (Fedora family) distribution ISOs:
     - New distribution family detection, and a nested LiveOS root file
@@ -650,7 +657,7 @@ cubic-fedora (2026.12.1-fedora1) noble; urgency=low
     - The .discinfo file is used to identify the release name.
   * All installation paths, the polkit policy, the desktop entry, the
     man page, the bash completion, and the icons were renamed from
-    "cubic" to "cubic-fedora".
+    "cubic" to "cubic-omni".
   * Based on upstream Cubic 2026.09.
 
  -- Fedora Edition <fedora@example.com>  Mon, 23 Nov 2026 16:00:00 +0000

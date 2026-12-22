@@ -7,18 +7,18 @@
 ```bash
 sudo dnf install -y rpm-build rpmdevtools   # or: zypper in rpm-build
 rpmdev-setuptree
-cp cubic-fedora-2026.12.28-fedora1.tar.gz ~/rpmbuild/SOURCES/
+cp cubic-omni-2026.12.28-fedora1.tar.gz ~/rpmbuild/SOURCES/
 ```
 
-`~/rpmbuild/SPECS/cubic-fedora.spec`:
+`~/rpmbuild/SPECS/cubic-omni.spec`:
 
 ```spec
-Name:           cubic-fedora
+Name:           cubic-omni
 Version:        2026.12.28
 Release:        1%{?dist}
 Summary:        Wizard to create customized Fedora / Ubuntu Live ISOs (Cubic fork)
 License:        GPL-3.0-only
-URL:            https://github.com/mayloglog/cubic_fedora
+URL:            https://github.com/mayloglog/cubic-omni
 Source0:        %{name}-%{version}.tar.gz
 BuildArch:      noarch
 Requires:       python3
@@ -36,10 +36,10 @@ Requires:       isomd5sum
 Requires:       binwalk
 
 %description
-Cubic-Fedora (Cubic_fedora) is the Fedora branch of Cubic. It supports the
-extraction of Fedora Live ISOs with multiple layouts, chroot based
-customization and repacking, and it can be installed next to the upstream
-cubic package.
+Cubic-Omni (Cubic_Omni) is a fork of Cubic supporting Ubuntu/Debian,
+Fedora/RHEL and Arch/Manjaro Live ISOs. It supports multi-layout ISO
+extraction, chroot based customization and repacking, and it can be
+installed next to the upstream cubic package.
 
 %prep
 %setup -q
@@ -74,10 +74,10 @@ install -m 644 usr/share/man/man1/%{name}.1 %{buildroot}%{_mandir}/man1/
 Package the source tree (without `debian/`) and build:
 
 ```bash
-tar -czf ~/rpmbuild/SOURCES/cubic-fedora-2026.12.28-fedora1.tar.gz \
-    --transform 's,^,cubic-fedora-2026.12.28/,' usr README.md
-rpmbuild -bb ~/rpmbuild/SPECS/cubic-fedora.spec
-sudo dnf install ~/rpmbuild/RPMS/noarch/cubic-fedora-*.rpm
+tar -czf ~/rpmbuild/SOURCES/cubic-omni-2026.12.28-fedora1.tar.gz \
+    --transform 's,^,cubic-omni-2026.12.28/,' usr README.md
+rpmbuild -bb ~/rpmbuild/SPECS/cubic-omni.spec
+sudo dnf install ~/rpmbuild/RPMS/noarch/cubic-omni-*.rpm
 ```
 
 > Cross building on a Debian host is possible as well: `sudo apt install rpm rpm-build binutils`, all other steps are identical.
@@ -89,18 +89,18 @@ sudo dnf install ~/rpmbuild/RPMS/noarch/cubic-fedora-*.rpm
 ```bash
 sudo dnf install -y rpm-build rpmdevtools   # 或 zypper in rpm-build
 rpmdev-setuptree
-cp cubic-fedora-2026.12.28-fedora1.tar.gz ~/rpmbuild/SOURCES/
+cp cubic-omni-2026.12.28-fedora1.tar.gz ~/rpmbuild/SOURCES/
 ```
 
-`~/rpmbuild/SPECS/cubic-fedora.spec`：
+`~/rpmbuild/SPECS/cubic-omni.spec`：
 
 ```spec
-Name:           cubic-fedora
+Name:           cubic-omni
 Version:        2026.12.28
 Release:        1%{?dist}
 Summary:        Wizard to create customized Fedora / Ubuntu Live ISOs (Cubic fork)
 License:        GPL-3.0-only
-URL:            https://github.com/mayloglog/cubic_fedora
+URL:            https://github.com/mayloglog/cubic-omni
 Source0:        %{name}-%{version}.tar.gz
 BuildArch:      noarch
 Requires:       python3
@@ -118,8 +118,9 @@ Requires:       isomd5sum
 Requires:       binwalk
 
 %description
-Cubic-Fedora（Cubic_fedora）是 Cubic 的 Fedora 分支，支持 Fedora 系
-Live ISO 的多布局提取、chroot 定制与重打包，可与上游 cubic 包共存安装。
+Cubic-Omni（Cubic_Omni）是 Cubic 的分支，支持 Ubuntu/Debian、Fedora/RHEL
+与 Arch/Manjaro 系 Live ISO 的多布局提取、chroot 定制与重打包，可与上游
+cubic 包共存安装。
 
 %prep
 %setup -q
@@ -154,10 +155,10 @@ install -m 644 usr/share/man/man1/%{name}.1 %{buildroot}%{_mandir}/man1/
 打包源码树（去掉 `debian/`）后构建：
 
 ```bash
-tar -czf ~/rpmbuild/SOURCES/cubic-fedora-2026.12.28-fedora1.tar.gz \
-    --transform 's,^,cubic-fedora-2026.12.28/,' usr README.md
-rpmbuild -bb ~/rpmbuild/SPECS/cubic-fedora.spec
-sudo dnf install ~/rpmbuild/RPMS/noarch/cubic-fedora-*.rpm
+tar -czf ~/rpmbuild/SOURCES/cubic-omni-2026.12.28-fedora1.tar.gz \
+    --transform 's,^,cubic-omni-2026.12.28/,' usr README.md
+rpmbuild -bb ~/rpmbuild/SPECS/cubic-omni.spec
+sudo dnf install ~/rpmbuild/RPMS/noarch/cubic-omni-*.rpm
 ```
 
 > Debian 宿主机上也可交叉构建：`sudo apt install rpm rpm-build binutils`，其余步骤相同。

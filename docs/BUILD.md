@@ -1,8 +1,8 @@
-# Cubic-Fedora Build Documentation / Cubic-Fedora 构建文档
+# Cubic-Omni Build Documentation / Cubic-Omni 构建文档
 
 ## English
 
-This documentation describes how to build Cubic-Fedora packages from source.
+This documentation describes how to build Cubic-Omni packages from source.
 The GitHub Actions workflows in `.github/workflows/` build the same packages
 automatically for each platform.
 
@@ -14,7 +14,7 @@ See also the [English README](../README.md).
 
 ## 中文
 
-本文档说明如何从源码构建 Cubic-Fedora 安装包。`.github/workflows/` 中的
+本文档说明如何从源码构建 Cubic-Omni 安装包。`.github/workflows/` 中的
 GitHub Actions 工作流会自动为每个平台构建相同的包。
 
 - [构建 .deb（Debian / Ubuntu 系）](BUILD-DEB.md) — `dpkg-buildpackage`

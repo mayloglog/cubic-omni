@@ -1,5 +1,5 @@
-# Cubic-Fedora is a fork of Cubic (https://github.com/PJ-Singh-001/Cubic),
-# maintained by maylog (https://github.com/mayloglog/cubic_fedora).
+# Cubic-Omni is a fork of Cubic (https://github.com/PJ-Singh-001/Cubic),
+# maintained by maylog (https://github.com/mayloglog/cubic-omni).
 # The original Cubic is written by PJ Singh.
 Files: debian/*
 Copyright: 2015, 2020 PJ Singh
@@ -17,7 +17,7 @@ Files: usr/share/bash-completion/cubic
 Copyright: 2022 PJ Singh
 License: /usr/share/common-licenses/Apache-2.0
 
-Files: usr/share/cubic-fedora/*
+Files: usr/share/cubic-omni/*
 Copyright: 2015, 2020 PJ Singh
 License: /usr/share/common-licenses/GPL-3
 

@@ -1,4 +1,4 @@
-# Cubic-Fedora
+# Cubic-Omni
 
 > Languages: **English** | [中文](docs/README.zh-CN.md)
 
@@ -6,9 +6,9 @@
 
 ## English
 
-**Cubic-Fedora** (Cubic_fedora) is a fork of [Cubic — Custom Ubuntu ISO Creator](https://github.com/PJ-Singh-001/Cubic), maintained by [maylog](https://github.com/mayloglog/cubic_fedora).
+**Cubic-Omni** (Cubic_Omni) is a fork of [Cubic — Custom Ubuntu ISO Creator](https://github.com/PJ-Singh-001/Cubic), maintained by [maylog](https://github.com/mayloglog/cubic-omni).
 
-The original Cubic was written by PJ Singh to customize Ubuntu/Debian based Live ISOs. Cubic-Fedora keeps every capability of the original and adds support for **Fedora and Arch family Live ISOs** (Fedora/RHEL and Arch/Manjaro archiso images). It also has its own package name and branding, so it can be installed side by side with the original `cubic` package.
+The original Cubic was written by PJ Singh to customize Ubuntu/Debian based Live ISOs. Cubic-Omni keeps every capability of the original and adds support for **Fedora and Arch family Live ISOs** (Fedora/RHEL and Arch/Manjaro archiso images). It also has its own package name and branding, so it can be installed side by side with the original `cubic` package.
 
 > Credits: this project is based on PJ Singh's [Cubic](https://github.com/PJ-Singh-001/Cubic) (GPL-3.0). Thanks to the original author and the community for their continued work.
 
@@ -16,7 +16,7 @@ The original Cubic was written by PJ Singh to customize Ubuntu/Debian based Live
 
 #### 1. Fedora family Live ISO support
 
-The original Cubic only supports the Debian family (casper) layout. Fedora live images use the dracut `dmsquash-live` scheme, and the root file system can be organized in several different ways. Cubic-Fedora introduces the concept of a "distribution family" (`debian` / `fedora` / `arch`): the family is selected explicitly on the Project page, and the work is dispatched according to the real format of the image:
+The original Cubic only supports the Debian family (casper) layout. Fedora live images use the dracut `dmsquash-live` scheme, and the root file system can be organized in several different ways. Cubic-Omni introduces the concept of a "distribution family" (`debian` / `fedora` / `arch`): the family is selected explicitly on the Project page, and the work is dispatched according to the real format of the image:
 
 | Source image format (auto detected) | Extraction | Generation |
 |---|---|---|
@@ -41,7 +41,7 @@ Other adaptations:
 - **Manually choose the ISO kernel or the chroot kernel**: the Options → Kernel page now has a source selector and a "Refresh list" button; the kernels found in the original ISO and in the chroot `/boot` are listed separately, and the selection of each source is remembered independently. When scanning a Fedora ISO, unconventional kernel file names referenced by the boot configurations (such as `/boot/x86_64/loader/linux`) are parsed, and the relative `initrd=initrd.img` form used by isolinux is supported
 - **Automatic live initramfs rebuild and verification**: for any disk whose boot configuration uses `root=live:...` (Fedora family and dracut-based Debian family images such as Ubuntu-Mini), selecting a chroot kernel makes Cubic rebuild a live initramfs with `dmsquash-live livenet` inside the chroot using dracut before copying it to the ISO. Before the rebuild the complete kernel release is restored from the vmlinuz file name (for example `7.3.4-300.fc45.x86_64`) and checked against `/lib/modules`, and a dracut failure is no longer reported as success. After writing, the gzip/xz/bzip2/zstd/lz4 compressed cpio archives are parsed directly to confirm that every initrd contains `dmsquash-live`; if not, generation is aborted and the commands needed to fix it are shown, so no ISO that stops in dracut is produced. Disks without `root=live:` (standard casper/initramfs-tools images) keep the original behavior
 - **Fast generation mode**: even when "reuse the compressed Linux file system" is selected, live-root disks still apply the selected kernel to the boot files; note that `/usr/lib/modules` inside the squashfs still holds the old kernel module tree, so use the normal generation flow for a complete and usable ISO
-- **GitHub Actions**: packaging is split into three independent workflows — `.github/workflows/build-deb.yml` (`.deb` for Debian/Ubuntu), `.github/workflows/build-rpm.yml` (`.rpm` for Fedora/RHEL/openSUSE) and `.github/workflows/build-arch.yml` (Arch `.pkg.tar.zst`). Each runs on push, pull request and tag, can also be started manually with **Run workflow**, and uploads its own artifact. The RPM spec and `PKGBUILD` are kept as templates in `packaging/`. Every workflow disables symlink checkout and verifies that `usr/bin/cubic-fedora` is a regular executable Python script, so it also builds from trees where that file was accidentally committed with git mode `120000`. To fix the repository itself, run `git rm --cached usr/bin/cubic-fedora`, then `git add usr/bin/cubic-fedora`, `git update-index --chmod=+x usr/bin/cubic-fedora`, commit and push
+- **GitHub Actions**: packaging is split into three independent workflows — `.github/workflows/build-deb.yml` (`.deb` for Debian/Ubuntu), `.github/workflows/build-rpm.yml` (`.rpm` for Fedora/RHEL/openSUSE) and `.github/workflows/build-arch.yml` (Arch `.pkg.tar.zst`). Each runs on push, pull request and tag, can also be started manually with **Run workflow**, and uploads its own artifact. The RPM spec and `PKGBUILD` are kept as templates in `packaging/`. Every workflow disables symlink checkout and verifies that `usr/bin/cubic-omni` is a regular executable Python script, so it also builds from trees where that file was accidentally committed with git mode `120000`. To fix the repository itself, run `git rm --cached usr/bin/cubic-omni`, then `git add usr/bin/cubic-omni`, `git update-index --chmod=+x usr/bin/cubic-omni`, commit and push
 - When the boot directory cannot be recognized (for example UKI images), the original boot files and configurations are kept and nothing is rewritten
 - When SELinux on the host is Enforcing, it is switched to Permissive before entering the chroot and restored afterwards
 - All long running commands (rsync / unsquashfs / mksquashfs and so on) specify a working directory explicitly, which immunizes them against `getcwd()` failures caused by an unmounted start directory
@@ -57,17 +57,17 @@ The `arch` family covers Arch Linux, Manjaro and other archiso based images. The
 - `airootfs.sha512` is recalculated after the squashfs is repacked; otherwise archiso fails its boot-time checksum verification
 - Changing the volume label also renames the `boot/<uuid>.uuid` marker and rewrites `archisosearchuuid=` in both GRUB and syslinux configurations. Boot configuration scanning includes `syslinux` and `arch/boot`
 - Verified on the remote test machine against a Manjaro Base ISO: layout detection, 674 offline pacman packages, checksum recalculation and configuration rewriting all matched. Generating a new ISO and booting it still needs a desktop GUI session
-- Manjaro official ISOs built by `manjaro-tools-iso` use four layered squashfs images (`rootfs.sfs`, `desktopfs.sfs`, `mhwdfs.sfs`, `livefs.sfs`) overlaid as `livefs:mhwdfs:desktopfs:rootfs`. Cubic-Fedora merges all four layers into one complete root file system, repacks them as a single `rootfs.sfs`, and removes the other three layers. The ISO's original initramfs and grub configuration are kept unchanged (the miso hook only mounts the sfs images that exist, so a single image still boots); only `rootfs.md5` is recalculated. A kernel upgraded inside the chroot can be selected on the Kernel tab and is written to the fixed boot names `vmlinuz-x86_64` / `initramfs-x86_64.img`. Boot handling scans `boot/grub`, keeps `misobasedir=`, and synchronizes `misolabel=` with the chosen volume id
+- Manjaro official ISOs built by `manjaro-tools-iso` use four layered squashfs images (`rootfs.sfs`, `desktopfs.sfs`, `mhwdfs.sfs`, `livefs.sfs`) overlaid as `livefs:mhwdfs:desktopfs:rootfs`. Cubic-Omni merges all four layers into one complete root file system, repacks them as a single `rootfs.sfs`, and removes the other three layers. The ISO's original initramfs and grub configuration are kept unchanged (the miso hook only mounts the sfs images that exist, so a single image still boots); only `rootfs.md5` is recalculated. A kernel upgraded inside the chroot can be selected on the Kernel tab and is written to the fixed boot names `vmlinuz-x86_64` / `initramfs-x86_64.img`. Boot handling scans `boot/grub`, keeps `misobasedir=`, and synchronizes `misolabel=` with the chosen volume id
 
 #### 3. Side by side installation with the original cubic
 
-- Package name `cubic-fedora`, installation path `/usr/share/cubic-fedora/`, command `/usr/bin/cubic-fedora`
-- The polkit policy, desktop file, man page, bash completion and icons all use their own names (action id prefix `cubic-fedora.`)
-- Separate application configuration directory (`~/.config/cubic-fedora/`)
+- Package name `cubic-omni`, installation path `/usr/share/cubic-omni/`, command `/usr/bin/cubic-omni`
+- The polkit policy, desktop file, man page, bash completion and icons all use their own names (action id prefix `cubic-omni.`)
+- Separate application configuration directory (`~/.config/cubic-omni/`)
 
 #### 4. User interface and localization
 
-- All visible text is branded as **Cubic-Fedora**, and the wording about "Ubuntu" is changed to "Fedora"
+- All visible text is branded as **Cubic-Omni**, and the wording about "Ubuntu" is changed to "Fedora"
 - A lightweight i18n mechanism was added: the translations are stored as **plain text** in `cubic/i18n/zh_CN.txt` (`original = translation`, one entry per line), can be edited by hand and need no compilation
 - The interface starts in English; the `···` menu → "Switch Language / 切换语言" switches between English and Chinese immediately (bidirectional mapping)
 - The About dialog now shows the fork repository and author information (the original author PJ Singh is credited as well)
@@ -90,7 +90,7 @@ The `arch` family covers Arch Linux, Manjaro and other archiso based images. The
 ### Usage overview
 
 ```bash
-cubic-fedora                                  # or start "Cubic-Fedora" from the application menu
+cubic-omni                                  # or start "Cubic-Omni" from the application menu
 ```
 
 1. Choose the project directory → select the distribution family (Debian / Fedora / Arch) → choose the original ISO

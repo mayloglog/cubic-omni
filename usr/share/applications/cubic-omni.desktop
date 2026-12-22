@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Cubic Omni
+Comment=Custom Fedora / Ubuntu / Arch ISO Creator
+Path=/usr/share/cubic-omni
+Exec=/usr/bin/cubic-omni
+Terminal=false
+Type=Application
+Icon=cubic-omni
+StartupNotify=true
+Categories=Utility;Application;System;
+StartupWMClass=cubic_wizard.py

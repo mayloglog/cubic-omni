@@ -1,10 +1,10 @@
-# Cubic-Fedora 本机开发避坑指南（中文）
+# Cubic-Omni 本机开发避坑指南（中文）
 
-> 适用对象：在本机（Windows + Git Bash，工作区 `D:\GitHub\cubic_fedora`）继续推进本项目的自己 / 其他 AI 开发助手。
+> 适用对象：在本机（Windows + Git Bash，工作区 `D:\GitHub\cubic_omni`）继续推进本项目的自己 / 其他 AI 开发助手。
 > 本文只记录**本机实际踩过并修复的坑**与**当前代码中已固化的对策**，不重复 README 的基础用法，也不猜测未在本机验证的行为。
 > 内容来源两部分：**早期（12.1–12.20）核心链路开发**的踩坑记录（现已固化，本会话未逐条重跑），以及**本机本会话**打包 / rpmdb 的实测修复。后者分析了对应代码仍然存在，未实测的章节会明确标注。
 > 对应代码状态：版本来自 `debian/changelog` 首行（`2026.12.29`，release `1`）；本机有多处未提交改动（i18n / rpmdb / 包移除功能），以工作区实际文件为准。
-> 仓库：`https://github.com/mayloglog/cubic_fedora.git`，分支 `main`。
+> 仓库：`https://github.com/mayloglog/cubic-omni.git`，分支 `main`。
 
 ---
 
@@ -23,7 +23,7 @@
 | 选了新内核 ISO 还是旧的、快速模式内核失效 | 内核选择 | [E3](#e3-内核选择必须写到-loader-真实路径) |
 | 怎么排查"卡住"、怎么回归、怎么转写截图 | 排查方法 | [F](#f-可复用的排查方法) |
 | release 传错包、token 泄露、GitHub API 抖动 | 发布卫生 | [G](#g-发布与凭据卫生) |
-| `usr/bin/cubic-fedora` 被当成符号链接、CI "File name too long" | Git 树历史 | [A1](#a1-usrbincubic-fedora-曾被误提交为-symlink) |
+| `usr/bin/cubic-omni` 被当成符号链接、CI "File name too long" | Git 树历史 | [A1](#a1-usrbincubic-omni-曾被误提交为-symlink) |
 | Arch 构建 `Could not resolve all dependencies` | makepkg 依赖校验 | [A2](#a2-arch-makepkg-默认校验-depends) |
 | Debian 上写的 `policykit-1` 在 Fedora/Arch 装不上 | 发行版包名差异 | [A3](#a3-policykit-1-与-polkit-的包名差异) |
 | 打包漏了补全 / 图标 / man / LICENSE | 打包清单 | [A4](#a4-打包模板要覆盖全部安装文件) |
@@ -62,14 +62,14 @@
 
 ## A. 打包与 CI
 
-### A1. `usr/bin/cubic-fedora` 曾被误提交为 symlink
+### A1. `usr/bin/cubic-omni` 曾被误提交为 symlink
 
 - **现象**：CI 在 Linux 上 checkout 时报 `File name too long`，或构建出的启动脚本不可执行。
-- **根因**：早期提交把 `usr/bin/cubic-fedora` 以 git 模式 `120000`（符号链接）存进仓库，而 blob 内容其实是那份约 12 KB 的 Python 启动脚本本身。Linux 上 git 会把 blob 当成符号链接的目标路径去创建链接，目标字符串过长且不是有效路径，于是失败。
+- **根因**：早期提交把 `usr/bin/cubic-omni` 以 git 模式 `120000`（符号链接）存进仓库，而 blob 内容其实是那份约 12 KB 的 Python 启动脚本本身。Linux 上 git 会把 blob 当成符号链接的目标路径去创建链接，目标字符串过长且不是有效路径，于是失败。
 - **已固化对策**（三个 workflow 都有）：
   - checkout 前 `git config --global core.symlinks false`，让 git 把该 blob 写成普通文件；
-  - 随后校验 `usr/bin/cubic-fedora` 不是符号链接、首行是 `#!/...python3`、可执行位正常，否则直接失败。
-- **彻底修复仓库**（README 中英文都写了）：`git rm --cached usr/bin/cubic-fedora` → `git add usr/bin/cubic-fedora` → `git update-index --chmod=+x usr/bin/cubic-fedora`，提交并推送。
+  - 随后校验 `usr/bin/cubic-omni` 不是符号链接、首行是 `#!/...python3`、可执行位正常，否则直接失败。
+- **彻底修复仓库**（README 中英文都写了）：`git rm --cached usr/bin/cubic-omni` → `git add usr/bin/cubic-omni` → `git update-index --chmod=+x usr/bin/cubic-omni`，提交并推送。
 - **Arch 工作流额外一个前置坑**：`archlinux:base-devel` 镜像不带 git，而 `actions/checkout` 需要它。所以 checkout 之前先 `pacman-key --init/--populate` 再 `pacman -Syu --noconfirm --needed git`。
 
 ### A2. Arch makepkg 默认校验 depends
@@ -103,19 +103,19 @@
 ### A3. `policykit-1` 与 `polkit` 的包名差异
 
 - README 里的旧 spec 示例写 `Requires: policykit-1`（Debian/Ubuntu 包名），但 Fedora / openSUSE / Arch 上没有这个包，正确的是 `polkit`。
-- `packaging/cubic-fedora.spec.in` 已改为 `Requires: polkit`；`PKGBUILD.in` 也是 `polkit`。README 中的示例块尚未同步修改，照抄前注意这一处。
+- `packaging/cubic-omni.spec.in` 已改为 `Requires: polkit`；`PKGBUILD.in` 也是 `polkit`。README 中的示例块尚未同步修改，照抄前注意这一处。
 
 ### A4. 打包模板要覆盖全部安装文件
 
 - README 旧示例的 `%files` / `package()` 漏了 bash-completion、图标、man page、README 与 LICENSE。
-- 本机做法：先在临时目录模拟一次 `make install` 布局，再逐个比对 `%files` 通配模式，确认 123 个安装文件全部被覆盖、无遗漏；源码 tarball 用 `tar --transform` 加统一前缀 `cubic-fedora-<version>/`。
-- 模板：`packaging/cubic-fedora.spec.in`、`packaging/PKGBUILD.in`；占位符 `@VERSION@` / `@RELEASE@` / `@SOURCE@` 由 workflow 用 `sed` 替换，版本只从 `debian/changelog` 首行解析（当前 `2026.12.28` / `1`）。
+- 本机做法：先在临时目录模拟一次 `make install` 布局，再逐个比对 `%files` 通配模式，确认 123 个安装文件全部被覆盖、无遗漏；源码 tarball 用 `tar --transform` 加统一前缀 `cubic-omni-<version>/`。
+- 模板：`packaging/cubic-omni.spec.in`、`packaging/PKGBUILD.in`；占位符 `@VERSION@` / `@RELEASE@` / `@SOURCE@` 由 workflow 用 `sed` 替换，版本只从 `debian/changelog` 首行解析（当前 `2026.12.28` / `1`）。
 
 ### A5. 三个打包工作流拆成独立文件
 
 - 一开始把 deb/rpm/arch 塞进一个 matrix 工作流（`build-deb.yml`），用户要能自己选编译什么。
 - 已拆成 `.github/workflows/build-deb.yml`、`build-rpm.yml`、`build-arch.yml`，各自带 `workflow_dispatch`，可在 Actions 页面单独点 **Run workflow** 触发；push / PR / tag 仍会触发。
-- artifact 名称分别为 `cubic-fedora-deb` / `-rpm` / `-arch`，保留期按用户要求 `retention-days: 1`。
+- artifact 名称分别为 `cubic-omni-deb` / `-rpm` / `-arch`，保留期按用户要求 `retention-days: 1`。
 - 拆完后删除了曾一度存在的合并版 `build.yml`，否则会和三个新工作流重复构建。
 
 ---
@@ -160,7 +160,7 @@
 本地验证方式（本机可执行）：
 
 ```bash
-python -m py_compile usr/share/cubic-fedora/cubic/pages/prepare_page.py
+python -m py_compile usr/share/cubic-omni/cubic/pages/prepare_page.py
 # 再用样例字符串验证 _parse_rpm_query_result() 跳过错误行、解析出正确包名
 ```
 
@@ -252,7 +252,7 @@ rpm --root="/mnt/A2/fedora-mini/custom-root" --dbpath="/usr/lib/sysimage/rpm" -q
 
 ## C. 本机环境限制
 
-- 开发机是 Windows + Git Bash，工作区 `D:\GitHub\cubic_fedora`。顶层路径一律用绝对路径；`rpm` / `makepkg` / 容器构建无法在本机实跑。
+- 开发机是 Windows + Git Bash，工作区 `D:\GitHub\cubic_omni`。顶层路径一律用绝对路径；`rpm` / `makepkg` / 容器构建无法在本机实跑。
 - 本机可做的验证：YAML 用 `python` + `pyyaml` 解析、Python 用 `py_compile`、模板替换与文件清单覆盖用 `sed` / `tar` 模拟。
 - 本机**做不到**的：`rpmbuild`、`makepkg`、真实 ISO 定制流程——这些只能在对应 CI 容器或用户的 Linux 机器上最终验证，交付时要如实说明未实测。
 - 用户提到 `/mnt/A2/fedora-mini/custom-root` 这种 chroot 路径在本机不可访问，涉及该目录的问题一律问用户，不要在 Git Bash 里猜路径探查。
@@ -287,7 +287,7 @@ rpm --root="/mnt/A2/fedora-mini/custom-root" --dbpath="/usr/lib/sysimage/rpm" -q
 - **分析转圈无错误**：上游遗留 `### TODO: Display error and stop spinner.` —— 分析失败不写 ERROR 状态。修法是失败时置 ERROR + 提示"无法识别磁盘上的 Linux 文件系统"；同时为 Fedora 家族放宽判定（只要求 squashfs，引导文件可选，UKI 场景不阻塞）。
 - **`execute_synchronous` 的返回值可能为 `None`**（零输出 / 超时 / spawn 失败）。典型崩溃：Fedora 45 UKI 配置没有 `linux.*vmlinuz` 匹配 → `find` 无输出 → `AttributeError: 'NoneType' object has no attribute 'split'`；而且崩在 `GLib.idle_add` 回调里，boot 树没建立，后续 `leave()` 又拿 `files_tree=None` 二次崩溃。修法是 `if result: ...split() else: []`，Fedora 搜索模式加 `initrd`，`get_required_file_paths()` 在树未建时返回 `[]`。
 - **纪律**：凡 `result.xxx` 必须判空；当前 `processor.py` 里 `result = result.strip() if result else None`（第 136、195 行）就是这条约定的落点。
-- **日志是排查基石**：从命令行启动 `cubic-fedora 2>&1 | tee run.log`，stderr 带时间戳实时输出；配套补了长时命令原始输出实时打印 + 每 3 秒 MB 级监控。
+- **日志是排查基石**：从命令行启动 `cubic-omni 2>&1 | tee run.log`，stderr 带时间戳实时输出；配套补了长时命令原始输出实时打印 + 每 3 秒 MB 级监控。
 
 ### D4. 镜像文件名不代表格式
 
@@ -310,7 +310,7 @@ rpm --root="/mnt/A2/fedora-mini/custom-root" --dbpath="/usr/lib/sysimage/rpm" -q
 | 删除挂载中的目录失败 | 删 custom-root / custom-temp 前调 `unmount-root`（delete / finish / 重提取三处都加） |
 | 配置双键丢失 | `Configuration` 布局段拆 `_load_layout` / `_save_layout`，Debian 键全量读写，Fedora 家族才追加 `liveos_directory` 等键 |
 | 同名翻译重复 | `zh_CN.txt` 按键去重（保留首次出现），否则 `= ` 分隔行互相覆盖 |
-| 打包共存 | 改包名不够：`usr/share/cubic→cubic-fedora`、二进制名、desktop、图标 png/svg + status symbolic、man、补全、polkit action id 前缀、`~/.config/cubic-fedora/`；漏一项 dpkg 报 overwrite |
+| 打包共存 | 改包名不够：`usr/share/cubic→cubic-omni`、二进制名、desktop、图标 png/svg + status symbolic、man、补全、polkit action id 前缀、`~/.config/cubic-omni/`；漏一项 dpkg 报 overwrite |
 | 版本号太低 | 官方已有 2026.09.110 系列，顶条版本要抬高，否则 apt 会"升级回"官方 |
 | `dh_link` 把绝对链接规范化成相对 | 与仓库里的绝对链接 blob 不一致，属正常，不是源码/二进制漂移 |
 
@@ -384,7 +384,7 @@ rpm --root="/mnt/A2/fedora-mini/custom-root" --dbpath="/usr/lib/sysimage/rpm" -q
 ### H2. 词典冲突与双向表
 
 - `toggle_language()` 用 `{译文: 原文}` 做反向表切回英文。**多个原文映射到同一译文会串味**（例如 `Testing.` 与 `Testing testing testing.` 都译成"正在测试。"）。维护词典时保证译文唯一，冲突时给译文做区分性微调。
-- 品牌从 `Cubic` 改成 `Cubic-Fedora` 后，旧键 `Cubic - Select ...` 已无代码引用却仍留在词典里，与新键译文相同 → 冲突。这类废弃键直接删。
+- 品牌从 `Cubic` 改成 `Cubic-Omni` 后，旧键 `Cubic - Select ...` 已无代码引用却仍留在词典里，与新键译文相同 → 冲突。这类废弃键直接删。
 - 批量新增词条后跑一次冲突检查（`defaultdict(list)` 按译文归集原文），比逐个肉眼看可靠。
 
 ### H3. 用 Bing 有头浏览器批量翻译（省 token）
@@ -394,7 +394,7 @@ rpm --root="/mnt/A2/fedora-mini/custom-root" --dbpath="/usr/lib/sysimage/rpm" -q
 - 第 1 轮 25 条：`kernel {n}` 被 Bing 原样返回，手工改成"内核 {n}"。
 - 第 2 轮 26 条（动态步骤消息 + kernel note）：`{n}`/`{p}`/`{s}` 占位符和 `<span>` markup **Bing 都能原样保留**，无需哨兵保护；`files` 被译成"文件们"，手工改成"文件"。
 
-每轮复用同一个 `edge-profile`，翻译完用 PowerShell 按命令行含 `9222` + `cubic_fedora` 关掉 Edge 调试实例。旧轮次的 `sources.json` 备份成 `sources_roundN.json` 再覆盖。
+每轮复用同一个 `edge-profile`，翻译完用 PowerShell 按命令行含 `9222` + `cubic_omni` 关掉 Edge 调试实例。旧轮次的 `sources.json` 备份成 `sources_roundN.json` 再覆盖。
 
 ---
 
@@ -416,7 +416,7 @@ rpm --root="/mnt/A2/fedora-mini/custom-root" --dbpath="/usr/lib/sysimage/rpm" -q
 | PID1 刷 `Permission denied` / `Failed to allocate manager object` | 树布局提取丢 SELinux xattr，宿主内核未启用 SELinux 写不回标签 | 内核命令行注入 `enforcing=0`，幂等且尊重用户配置 | [F2](#e2-媒体校验与-selinux-的两处逃生门) |
 | 选了新内核，ISO 还是旧内核（含快速模式） | 引导目录未识别 / 复用 squashfs 时跳过了内核写入 | 写入配置实际引用的 loader 路径；快速模式只跳过压缩 | [F3](#e3-内核选择必须写到-loader-真实路径) |
 | `==> ERROR: Could not resolve all dependencies.`（加 `-> rsync` / `squashfs-tools` / `libisoburn` / `rpm`） | makepkg 默认校验 depends，容器没装运行时依赖 | source PKGBUILD 后用 `pacman -S --needed` 装依赖；以 builder 用户跑 makepkg | [A2](#a2-arch-makepkg-默认校验-depends) |
-| `File name too long`（Linux checkout `usr/bin/cubic-fedora`） | 该文件曾以 git 模式 `120000` 提交，blob 是启动脚本内容 | checkout 前 `core.symlinks false` + 校验普通文件；彻底修复按 README 的 git 命令 | [A1](#a1-usrbincubic-fedora-曾被误提交为-symlink) |
+| `File name too long`（Linux checkout `usr/bin/cubic-omni`） | 该文件曾以 git 模式 `120000` 提交，blob 是启动脚本内容 | checkout 前 `core.symlinks false` + 校验普通文件；彻底修复按 README 的 git 命令 | [A1](#a1-usrbincubic-omni-曾被误提交为-symlink) |
 | `error: cannot open Packages database in .../var/lib/rpm` | rpmdb 实际在 `lib/sysimage/rpm`（真实目录），`rpm --root` 找不到 | 4 路径 × 3 写法的 `--dbpath` 候选查询，共 13 次 | [B](#b-fedora-系-rpmdb-路径坑本机最大一处) |
 | 能读到 1697 行但解析出 0 个包、警告"未找到 rpmdb" | `query_format` 用字面 `\\t`，rpm 6 不展开，输出字面量被按真 tab 的解析器全跳过 | 改用真 tab/换行 `chr(9)`/`chr(10)`，解析器兼容字面 `\\t`；dbpath 用 `/usr/lib/sysimage/rpm` | [B5](#b5-真正的根因queryformat-的字面-t-让-1697-个包全被跳过rpm-6) |
 | `Error. Number of installed packages found 0` 且流程卡住 | 警告分支落入后续 `else` 被覆盖成 ERROR | 重构 `if / elif`，软警告不阻断，仅移除列表为空 | [B4](#b4-重构过程中踩的三个回归坑) |
@@ -432,7 +432,7 @@ rpm --root="/mnt/A2/fedora-mini/custom-root" --dbpath="/usr/lib/sysimage/rpm" -q
 1. `git status --short` 干净；`git rev-list --left-right --count HEAD...origin/main` 为 `0 0`。
 2. 遇到任何路径 / 目录位置问题，先问用户要查的确切路径，不要在本机猜路径探查，更不要写死一堆候选路径反复试。
 3. 三个 `build-*.yml` 都在，各带 `workflow_dispatch`、`retention-days: 1`；没有遗留的合并版 `build.yml`。
-4. 每个 workflow 都有：`core.symlinks false`、`usr/bin/cubic-fedora` 普通文件校验；Arch 额外有 checkout 前装 git。
+4. 每个 workflow 都有：`core.symlinks false`、`usr/bin/cubic-omni` 普通文件校验；Arch 额外有 checkout 前装 git。
 5. `packaging/` 下两个模板的 `@VERSION@` / `@RELEASE@` / `@SOURCE@` 占位符仍在；`polkit` 不是 `policykit-1`。
 6. `prepare_page.py` 里 rpmdb 候选含 `lib/sysimage/rpm`，`query_format` 是单百分号，软警告分支是 `if / elif` 不被覆盖；`zh_CN.txt` 警告键与代码逐字一致。
 7. 改动命令脚本时同步核对 polkit action 数量与 `commands/` 数量一致（当前 17/17）；新增命令必须有对应 action + `exec.path`，且有"无挂载信息就早返回"的保护。

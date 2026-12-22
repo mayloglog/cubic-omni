@@ -1,10 +1,10 @@
-# Cubic-Fedora 中文文档
+# Cubic-Omni 中文文档
 
 > 语言：[English](../README.md) | **中文**
 
-**Cubic-Fedora**（Cubic_fedora）是 [Cubic — Custom Ubuntu ISO Creator](https://github.com/PJ-Singh-001/Cubic) 的一个分支（fork），由 [maylog](https://github.com/mayloglog/cubic_fedora) 维护。
+**Cubic-Omni**（Cubic_Omni）是 [Cubic — Custom Ubuntu ISO Creator](https://github.com/PJ-Singh-001/Cubic) 的一个分支（fork），由 [maylog](https://github.com/mayloglog/cubic-omni) 维护。
 
-Cubic 原版由 PJ Singh 开发，用于定制基于 Ubuntu/Debian 的 Live ISO。Cubic-Fedora 在保留原版全部能力的基础上，扩展了对 **Fedora 系与 Arch 系发行版 Live ISO** 的支持（Fedora/RHEL 与 Arch/Manjaro 的 archiso 镜像），并做了包名与界面品牌化处理，可与原版 `cubic` 并存安装。
+Cubic 原版由 PJ Singh 开发，用于定制基于 Ubuntu/Debian 的 Live ISO。Cubic-Omni 在保留原版全部能力的基础上，扩展了对 **Fedora 系与 Arch 系发行版 Live ISO** 的支持（Fedora/RHEL 与 Arch/Manjaro 的 archiso 镜像），并做了包名与界面品牌化处理，可与原版 `cubic` 并存安装。
 
 > 致谢：本项目基于 PJ Singh 的 [Cubic](https://github.com/PJ-Singh-001/Cubic)（GPL-3.0），感谢原作者及社区的持续工作。
 
@@ -12,7 +12,7 @@ Cubic 原版由 PJ Singh 开发，用于定制基于 Ubuntu/Debian 的 Live ISO�
 
 #### 1. Fedora 系 Live ISO 支持
 
-Cubic 原版仅支持 Debian 系（casper）布局。Fedora 的 Live 镜像使用 dracut dmsquash-live 体系，根文件系统存在多种不同的组织方式。Cubic-Fedora 引入“发行版家族（distro_family）”概念（`debian` / `fedora` / `arch`）：家族由用户在 Project 页显式选择，并按镜像真实格式自动分派处理：
+Cubic 原版仅支持 Debian 系（casper）布局。Fedora 的 Live 镜像使用 dracut dmsquash-live 体系，根文件系统存在多种不同的组织方式。Cubic-Omni 引入“发行版家族（distro_family）”概念（`debian` / `fedora` / `arch`）：家族由用户在 Project 页显式选择，并按镜像真实格式自动分派处理：
 
 | 源镜像格式（自动识别） | 提取方式 | 生成阶段 |
 |---|---|---|
@@ -36,7 +36,7 @@ Cubic 原版仅支持 Debian 系（casper）布局。Fedora 的 Live 镜像使�
 - **内核选择对 Fedora 生效**：生成时把选定的 vmlinuz / initramfs 覆盖写入引导配置实际引用的 loader 路径（如 `/boot/x86_64/loader/linux|initrd`、`/images/pxeboot/vmlinuz|initrd.img`），路径不变 → BIOS 与 UEFI（含 efiboot.img 内嵌配置）都指向替换后的文件
 - **手动选择 ISO 内核或 chroot 内核**：Options → Kernel 页新增来源切换与“Refresh list”；可分别查看原始 ISO 与 chroot `/boot` 中找到的内核，并独立记住每个来源的选择。扫描 Fedora ISO 时会解析引导配置中 `linux`/`initrd` 等非常规文件名（如 `/boot/x86_64/loader/linux`），并支持 isolinux 的 `initrd=initrd.img` 相对路径
 - **Live initramfs 自动重建与校验**：对于引导配置中使用 `root=live:...` 的所有镜像（Fedora 系，以及 Ubuntu-Mini 这类 dracut 驱动的 Debian 系镜像），选择 chroot 内核生成时，Cubic 会先在 chroot 内用 dracut 重建带 `dmsquash-live livenet` 的 live initramfs，再复制到 ISO；重建前会用 vmlinuz 文件名还原完整内核发布号（如 `7.3.4-300.fc45.x86_64`）并确认 `/lib/modules` 中存在对应目录，dracut 失败不再被误报为成功。写入后还会直接解析 gzip/xz/bzip2/zstd/lz4 压缩的 cpio，确认每个 initrd 都含 `dmsquash-live`，不含就中止生成并给出修复命令，避免产出停在 dracut 的 ISO。无 `root=live:` 的镜像（标准 casper/initramfs-tools）保持原有行为
-- **GitHub Actions**：打包流程已拆分为三个独立工作流：`.github/workflows/build-deb.yml`（Debian/Ubuntu 的 `.deb`）、`.github/workflows/build-rpm.yml`（Fedora/RHEL/openSUSE 的 `.rpm`）、`.github/workflows/build-arch.yml`（Arch 的 `.pkg.tar.zst`）。每个工作流都会在 push、pull request 和 tag 时运行，也可以手动点击 **Run workflow** 单独触发，并上传各自的 artifact。RPM spec 与 `PKGBUILD` 以模板形式放在 `packaging/`。每个工作流都会关闭 symlink checkout，并校验 `usr/bin/cubic-fedora` 是普通的可执行 Python 脚本，因此即使该文件的 git 模式被误提交为 `120000` 也能正常构建。要彻底修复仓库，请依次执行 `git rm --cached usr/bin/cubic-fedora`、`git add usr/bin/cubic-fedora`、`git update-index --chmod=+x usr/bin/cubic-fedora`，提交并推送
+- **GitHub Actions**：打包流程已拆分为三个独立工作流：`.github/workflows/build-deb.yml`（Debian/Ubuntu 的 `.deb`）、`.github/workflows/build-rpm.yml`（Fedora/RHEL/openSUSE 的 `.rpm`）、`.github/workflows/build-arch.yml`（Arch 的 `.pkg.tar.zst`）。每个工作流都会在 push、pull request 和 tag 时运行，也可以手动点击 **Run workflow** 单独触发，并上传各自的 artifact。RPM spec 与 `PKGBUILD` 以模板形式放在 `packaging/`。每个工作流都会关闭 symlink checkout，并校验 `usr/bin/cubic-omni` 是普通的可执行 Python 脚本，因此即使该文件的 git 模式被误提交为 `120000` 也能正常构建。要彻底修复仓库，请依次执行 `git rm --cached usr/bin/cubic-omni`、`git add usr/bin/cubic-omni`、`git update-index --chmod=+x usr/bin/cubic-omni`，提交并推送
 - **快速生成模式**：使用 live root 的镜像即使勾选“复用已压缩的 Linux 文件系统”，仍会应用所选内核到引导文件；但 squashfs 内的 `/usr/lib/modules` 仍是旧内核模块树，要得到完整可用的 ISO 请走正常生成流程
 - 引导目录未识别（如 UKI 镜像）时保留原始引导文件与配置，不做改写
 - 宿主机 SELinux 处于 Enforcing 时，进入 chroot 前自动切换 Permissive、退出后恢复
@@ -53,17 +53,17 @@ Cubic 原版仅支持 Debian 系（casper）布局。Fedora 的 Live 镜像使�
 - 重打包 squashfs 后自动重算 `airootfs.sha512`，否则 archiso 启动时的校验会失败
 - 修改卷标时会同步重命名 `boot/<uuid>.uuid` 标记文件，并改写 GRUB 与 syslinux 配置中的 `archisosearchuuid=`；引导配置扫描覆盖 `syslinux` 与 `arch/boot`
 - 已在远程测试机用 Manjaro Base ISO 验证：布局识别、674 个离线 pacman 包、校验和重算与配置改写均正确；完整 Generate 出新 ISO 并在桌面环境启动仍需图形界面下实测
-- Manjaro 官方 `manjaro-tools-iso` ISO 使用四层 squashfs（`rootfs.sfs`、`desktopfs.sfs`、`mhwdfs.sfs`、`livefs.sfs`），按 `livefs:mhwdfs:desktopfs:rootfs` 叠加。Cubic-Fedora 会把四层合并成一个完整的根文件系统，只回写为单个 `rootfs.sfs`，并移除其余三层。ISO 原有的 initramfs 和 grub 配置保持不变（miso hook 只挂载存在的 sfs，单镜像仍可启动），只重算 `rootfs.md5`。在 chroot 中升级的内核可在 Kernel 页选择，并写入固定启动名 `vmlinuz-x86_64` / `initramfs-x86_64.img`；引导处理扫描 `boot/grub`，保持 `misobasedir=`，并把 `misolabel=` 与选定卷标同步
+- Manjaro 官方 `manjaro-tools-iso` ISO 使用四层 squashfs（`rootfs.sfs`、`desktopfs.sfs`、`mhwdfs.sfs`、`livefs.sfs`），按 `livefs:mhwdfs:desktopfs:rootfs` 叠加。Cubic-Omni 会把四层合并成一个完整的根文件系统，只回写为单个 `rootfs.sfs`，并移除其余三层。ISO 原有的 initramfs 和 grub 配置保持不变（miso hook 只挂载存在的 sfs，单镜像仍可启动），只重算 `rootfs.md5`。在 chroot 中升级的内核可在 Kernel 页选择，并写入固定启动名 `vmlinuz-x86_64` / `initramfs-x86_64.img`；引导处理扫描 `boot/grub`，保持 `misobasedir=`，并把 `misolabel=` 与选定卷标同步
 
 #### 3. 与原版 cubic 并存安装
 
-- 包名 `cubic-fedora`，安装路径 `/usr/share/cubic-fedora/`，命令 `/usr/bin/cubic-fedora`
-- polkit 策略、desktop 文件、man 页、bash 补全、图标全部独立命名（action id 前缀 `cubic-fedora.`）
-- 应用配置目录独立（`~/.config/cubic-fedora/`）
+- 包名 `cubic-omni`，安装路径 `/usr/share/cubic-omni/`，命令 `/usr/bin/cubic-omni`
+- polkit 策略、desktop 文件、man 页、bash 补全、图标全部独立命名（action id 前缀 `cubic-omni.`）
+- 应用配置目录独立（`~/.config/cubic-omni/`）
 
 #### 4. 界面与本地化
 
-- 所有可见文本品牌化为 **Cubic-Fedora**，"Ubuntu" 相关文案改为 "Fedora"
+- 所有可见文本品牌化为 **Cubic-Omni**，"Ubuntu" 相关文案改为 "Fedora"
 - 新增轻量 i18n 机制：翻译以**明文**存储于 `cubic/i18n/zh_CN.txt`（`原文 = 译文`，一行一条），可手动编辑，无需编译
 - 界面默认英文；`···` 菜单 → "Switch Language / 切换语言" 即时切换中英文（双向映射）
 - About 对话框更新为 fork 仓库与作者信息（原作者 PJ Singh 一并致谢）
@@ -86,7 +86,7 @@ Cubic 原版仅支持 Debian 系（casper）布局。Fedora 的 Live 镜像使�
 ### 使用概要
 
 ```bash
-cubic-fedora                                  # 或从应用菜单启动 "Cubic-Fedora"
+cubic-omni                                  # 或从应用菜单启动 "Cubic-Omni"
 ```
 
 1. 选择项目目录 → 选择发行版家族（Debian / Fedora / Arch）→ 选择原始 ISO

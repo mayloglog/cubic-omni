@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <action id="cubic-omni.compress-root">
+    <description>Compress the root file system for Cubic Omni.</description>
+    <message>Enter the administrator password to compress the root file system for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/compress-root</annotate>
+  </action>
+  <action id="cubic-omni.copy-path">
+    <description>Copy a file or directory for Cubic Omni.</description>
+    <message>Enter the administrator password to copy a file or directory for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/copy-path</annotate>
+  </action>
+  <action id="cubic-omni.current-directory">
+    <description>Get the virtual environment current directory for Cubic Omni.</description>
+    <message>Enter the administrator password to get the virtual environment current directory for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/current-directory</annotate>
+  </action>
+  <action id="cubic-omni.delete">
+    <description>Delete a file or directory for Cubic Omni.</description>
+    <message>Enter the administrator password to delete a file or directory for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/delete-path</annotate>
+  </action>
+  <action id="cubic-omni.directory-usage">
+    <description>Get directory usage (used, available, and used %) in bytes for Cubic Omni.</description>
+    <message>Enter the administrator password to get directory usage (used, available, and used %) in bytes for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/directory-usage</annotate>
+  </action>
+  <action id="cubic-omni.extract-root">
+    <description>Extract the root file system for Cubic Omni.</description>
+    <message>Enter the administrator password to extract the root file system for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/extract-root</annotate>
+  </action>
+  <action id="cubic-omni.file-size">
+    <description>Get the size of a file or directory in bytes for Cubic Omni.</description>
+    <message>Enter the administrator password to get the size of a file or directory in bytes for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/file-size</annotate>
+  </action>
+  <action id="cubic-omni.merge-directory">
+    <description>Merge a source directory into a target directory for Cubic Omni.</description>
+    <message>Enter the administrator password to merge a source directory into a target directory for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/merge-directory</annotate>
+  </action>
+  <action id="cubic-omni.mount-iso">
+    <description>Mount an ISO for Cubic Omni.</description>
+    <message>Enter the administrator password to mount an ISO for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/mount-iso</annotate>
+  </action>
+  <action id="cubic-omni.move-path">
+    <description>Move a file or directory for Cubic Omni.</description>
+    <message>Enter the administrator password to move a file or directory for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/move-path</annotate>
+  </action>
+  <action id="cubic-omni.replace-text">
+    <description>Replace text in a file for Cubic Omni.</description>
+    <message>Enter the administrator password to replace text in a file for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/replace-text</annotate>
+  </action>
+  <action id="cubic-omni.start-console">
+    <description>Start the virtual environment for Cubic Omni.</description>
+    <message>Enter the administrator password to start the virtual environment for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/start-console</annotate>
+  </action>
+  <action id="cubic-omni.stop-console">
+    <description>Stop the virtual environment for Cubic Omni.</description>
+    <message>Enter the administrator password to stop the virtual environment for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/stop-console</annotate>
+  </action>
+  <action id="cubic-omni.stop-process">
+    <description>Terminate a process for Cubic Omni.</description>
+    <message>Enter the administrator password to terminate a process for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/stop-process</annotate>
+  </action>
+  <action id="cubic-omni.test-command">
+    <description>Run the test command for Cubic Omni.</description>
+    <message>Enter the administrator password to run the test command for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/test-command</annotate>
+  </action>
+  <action id="cubic-omni.unmount-iso">
+    <description>Unmount an ISO for Cubic Omni.</description>
+    <message>Enter the administrator password to unmount an ISO for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/unmount-iso</annotate>
+  </action>
+  <action id="cubic-omni.unmount-root">
+    <description>Unmount the custom root file system image for Cubic Omni.</description>
+    <message>Enter the administrator password to unmount the custom root file system image for Cubic Omni.</message>
+    <icon_name>cubic-omni</icon_name>
+    <defaults>
+      <!-- auth_admin or yes -->
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/cubic-omni/commands/unmount-root</annotate>
+  </action>
+</policyconfig>

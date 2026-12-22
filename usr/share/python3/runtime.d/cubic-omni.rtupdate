@@ -1,0 +1,7 @@
+#! /bin/sh
+set -e
+
+if [ "$1" = rtupdate ]; then
+	py3clean -p cubic-omni /usr/share/cubic-omni
+	py3compile -p cubic-omni -V 3.6- /usr/share/cubic-omni
+fi
