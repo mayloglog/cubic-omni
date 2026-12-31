@@ -222,6 +222,12 @@ def enter(action, old_page=None):
             if removal_message:
                 logger.log_value('Package removal warning', removal_message)
 
+            # Normalize host path fragments in BLS entries added by
+            # kernel-install / grubby inside the chroot before they are
+            # compressed into the live root file system.
+            is_error = _normalize_chroot_bls_entries()
+            if is_error: return  # Stay on this page.
+
         # TODO: Should we check model.layout.squashfs_file_name, instead
         # of model.layout.minimal_squashfs_file_name, as on the extract
         # page?
@@ -1099,6 +1105,48 @@ def _remove_packages_from_live_root():
 
     logger.log_value('Removed the selected packages from the live root', len(packages))
     return False, None
+
+
+def _normalize_chroot_bls_entries():
+    """
+    Normalize linux/initrd/devicetree paths in BLS entries inside the
+    chroot before compressing the root file system.
+
+    kernel-install / grubby running inside Cubic's systemd-nspawn chroot can
+    resolve the boot directory relative to the host mount point and write
+    host path fragments (for example "/fedor/custom-root/boot/vmlinuz-...")
+    into /boot/loader/entries/*.conf. Those paths do not exist after the
+    live root is installed on a target disk, and grub2's blscfg module then
+    fails with "file not found". Rewrite them to "/boot/<basename>".
+
+    The BLS options line (for example "root=/dev/sda1") is deliberately left
+    untouched: the installer rewrites it to the target root UUID during
+    installation.
+
+    Returns:
+    is_error : bool
+        Always False (the normalization is best-effort).
+    """
+
+    entries_directory = os.path.join(
+        model.project.custom_root_directory, 'boot', 'loader', 'entries')
+    if not os.path.isdir(entries_directory):
+        return False
+
+    program = os.path.join(model.application.directory, 'commands', 'normalize-bls-entries')
+    command = ['pkexec', program, model.project.custom_root_directory]
+
+    logger.log_value('Normalize BLS boot entries in the chroot', entries_directory)
+    try:
+        track_progress(command, lambda percent: None, working_directory=os.path.sep)
+    except InterruptException as exception:
+        logger.log_value('Propagate exception', exception)
+        raise exception
+    except Exception as exception:
+        logger.log_value('Warning. Unable to normalize BLS boot entries in the chroot', exception)
+        logger.log_value('Do not propagate exception', exception)
+
+    return False
 
 
 def _rebuild_live_initramfs(initrd_file_name, version_name, release_name):
