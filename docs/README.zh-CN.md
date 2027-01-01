@@ -63,7 +63,6 @@ Cubic 原版仅支持 Debian 系（casper）布局。Fedora 的 Live 镜像使�
 
 #### 4. 界面与本地化
 
-- 所有可见文本品牌化为 **Cubic-Omni**，"Ubuntu" 相关文案改为 "Fedora"
 - 新增轻量 i18n 机制：翻译以**明文**存储于 `cubic/i18n/zh_CN.txt`（`原文 = 译文`，一行一条），可手动编辑，无需编译
 - 界面默认英文；`···` 菜单 → "Switch Language / 切换语言" 即时切换中英文（双向映射）
 - About 对话框更新为 fork 仓库与作者信息（原作者 PJ Singh 一并致谢）

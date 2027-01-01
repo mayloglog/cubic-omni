@@ -67,7 +67,6 @@ The `arch` family covers Arch Linux, Manjaro and other archiso based images. The
 
 #### 4. User interface and localization
 
-- All visible text is branded as **Cubic-Omni**, and the wording about "Ubuntu" is changed to "Fedora"
 - A lightweight i18n mechanism was added: the translations are stored as **plain text** in `cubic/i18n/zh_CN.txt` (`original = translation`, one entry per line), can be edited by hand and need no compilation
 - The interface starts in English; the `···` menu → "Switch Language / 切换语言" switches between English and Chinese immediately (bidirectional mapping)
 - The About dialog now shows the fork repository and author information (the original author PJ Singh is credited as well)
