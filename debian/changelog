@@ -1,3 +1,41 @@
+cubic-omni (2027.01.01-omni4) noble; urgency=low
+
+  * Fix the first-run "Unable to identify the Linux file system on this
+    disk" error that still occurred with the correct distribution family
+    selected. The original ISO mount point could be left unmounted on the
+    first run, causing layout analysis to fall back to the still-empty
+    custom-disk directory. The Extract page now retries mounting the
+    original ISO (idempotent, best-effort) before analyzing its layout and
+    verifies the mount result; mount failures are logged with the command
+    output and exit status.
+
+ -- Fedora Edition <fedora@example.com>  Fri, 01 Jan 2027 17:30:00 +0800
+
+cubic-omni (2027.01.01-omni3) noble; urgency=low
+
+  * Fix the first-run ISO extraction error where a Fedora ISO was analyzed
+    with the Debian layout ("Unable to identify the Linux file system").
+    The Project page refreshed widgets while handler blocking was deferred
+    via GLib.idle_add, so programmatic set_active/set_text updates fired
+    "changed" handlers mid-refresh and raced with the user's distribution
+    family selection; block/unblock is now synchronous.
+  * When ISO analysis fails, hint if the disk belongs to a different
+    distribution family than the one selected, instead of silently failing
+    and requiring a close/reopen.
+
+ -- Fedora Edition <fedora@example.com>  Fri, 01 Jan 2027 17:20:00 +0800
+
+cubic-omni (2027.01.01-omni2) noble; urgency=low
+
+  * Fix a 50-minute boot hang (dev-mapper-live-rw.device) on Fedora Live
+    ISOs whose generated squashfs directly contains the root file system
+    tree: add rd.overlay=1 to root=live: kernel command lines and remove
+    the stale LiveOS/filesystem.size for this single-layer layout.
+  * Repair stale BIOS GRUB initrd directives that omit the ".img" suffix
+    when the corresponding .img file exists on the disk.
+
+ -- Fedora Edition <fedora@example.com>  Fri, 01 Jan 2027 13:04:00 +0800
+
 cubic-omni (2027.01.01-omni1) noble; urgency=low
 
   * Rename project from Cubic-Fedora to Cubic-Omni, reflecting support for

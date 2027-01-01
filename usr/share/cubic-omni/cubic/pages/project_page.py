@@ -841,14 +841,22 @@ def mount_original_iso(original_iso_file_path):
         file_utilities.make_directory(model.project.iso_mount_point)
         user_id = os.getuid()
         group_id = os.getgid()
-        iso_utilities.mount(original_iso_file_path, model.project.iso_mount_point, user_id, group_id)
+        result, exit_status, signal_status = iso_utilities.mount(
+            original_iso_file_path, model.project.iso_mount_point, user_id, group_id)
+        if exit_status or signal_status:
+            logger.log_value('Warning, unable to mount the original ISO',
+                             f'{result} (exit: {exit_status}, signal: {signal_status})')
     elif not iso_utilities.is_mounted(model.project.iso_mount_point, original_iso_file_path):
         # A different ISO is mounted on the mount point.
         # Unmount the other iso, and then mount this iso.
         user_id = os.getuid()
         group_id = os.getgid()
         iso_utilities.unmount(model.project.iso_mount_point)
-        iso_utilities.mount(original_iso_file_path, model.project.iso_mount_point, user_id, group_id)
+        result, exit_status, signal_status = iso_utilities.mount(
+            original_iso_file_path, model.project.iso_mount_point, user_id, group_id)
+        if exit_status or signal_status:
+            logger.log_value('Warning, unable to mount the original ISO',
+                             f'{result} (exit: {exit_status}, signal: {signal_status})')
     else:
         # This ISO is already mounted.
         pass
@@ -1454,8 +1462,11 @@ def display_original_fields(fields):
     explicitly validate the page after invoking this function.
     """
 
-    # Block handlers.
-    displayer.idle_add(block_original_handlers)
+    # Block handlers synchronously before updating the widgets. Using
+    # GLib.idle_add here defers the block until after set_text() has
+    # already run, so the "changed" handlers would fire for programmatic
+    # updates and trigger configuration saves / validation mid-refresh.
+    block_original_handlers()
 
     displayer.update_entry('project_page__original_iso_file_name_entry', fields.iso_file_name.value)
     displayer.update_status('project_page__original_iso_file_name', fields.iso_file_name.status)
@@ -1494,12 +1505,13 @@ def display_original_fields(fields):
     displayer.update_label('project_page__original_iso_release_notes_url_message', fields.iso_release_notes_url.message, is_error)
 
     # Unblock handlers.
-    displayer.idle_add(unblock_original_handlers)
+    unblock_original_handlers()
 
 
 def block_original_handlers():
     """
-    This function must be invoked using GLib.idle_add().
+    Block the Original section "changed" handlers while the widgets are
+    updated programmatically. Call unblock_original_handlers() afterwards.
     """
 
     entry = model.builder.get_object('project_page__original_iso_file_name_entry')
@@ -1523,7 +1535,7 @@ def block_original_handlers():
 
 def unblock_original_handlers():
     """
-    This function must be invoked using GLib.idle_add().
+    Unblock the Original section "changed" handlers.
     """
 
     entry = model.builder.get_object('project_page__original_iso_file_name_entry')
@@ -1559,8 +1571,9 @@ def display_custom_fields(fields):
     explicitly validate the page after invoking this function.
     """
 
-    # Block handlers.
-    displayer.idle_add(block_custom_handlers)
+    # Block handlers synchronously before updating the widgets (see
+    # display_original_fields for the rationale).
+    block_custom_handlers()
 
     displayer.update_entry('project_page__custom_iso_version_number_entry', fields.iso_version_number.value)
     displayer.update_status('project_page__custom_iso_version_number', fields.iso_version_number.status)
@@ -1622,12 +1635,13 @@ def display_custom_fields(fields):
     displayer.update_status('project_page__distro_family', OK)
 
     # Unblock handlers.
-    displayer.idle_add(unblock_custom_handlers)
+    unblock_custom_handlers()
 
 
 def block_custom_handlers():
     """
-    This function must be invoked using GLib.idle_add().
+    Block the Custom section "changed" handlers while the widgets are
+    updated programmatically. Call unblock_custom_handlers() afterwards.
     """
 
     entry = model.builder.get_object('project_page__custom_iso_version_number_entry')
@@ -1660,7 +1674,7 @@ def block_custom_handlers():
 
 def unblock_custom_handlers():
     """
-    This function must be invoked using GLib.idle_add().
+    Unblock the Custom section "changed" handlers.
     """
 
     entry = model.builder.get_object('project_page__custom_iso_version_number_entry')

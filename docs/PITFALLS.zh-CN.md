@@ -21,6 +21,8 @@
 | `GRUB file '/initrd' not found`、dracut by-label 进 emergency | 引导契约 | [E](#e-引导契约与卷标以镜像内配置为准) |
 | `Media check failed` halt、PID1 `Permission denied` | 媒体校验 / SELinux | [E2](#e2-媒体校验与-selinux-的两处逃生门) |
 | 选了新内核 ISO 还是旧的、快速模式内核失效 | 内核选择 | [E3](#e3-内核选择必须写到-loader-真实路径) |
+| 卡 `dev-mapper-live-rw.device` 50 分钟 | 单层 squashfs / OverlayFS | [E4](#e4-单层-live-squashfs-与-live-rw-50-分钟卡死2027-01-01) |
+| 首次解压报 `Unable to identify the Linux file system`，关掉重开正常 | combo 刷新 handler 阻塞用 idle_add 延迟，家族选择竞态 | [E5](#e5-首次解压报-unable-to-identify-the-linux-file-system-与-combo-刷新竞态2027-01-01) |
 | 怎么排查"卡住"、怎么回归、怎么转写截图 | 排查方法 | [F](#f-可复用的排查方法) |
 | release 传错包、token 泄露、GitHub API 抖动 | 发布卫生 | [G](#g-发布与凭据卫生) |
 | `usr/bin/cubic-omni` 被当成符号链接、CI "File name too long" | Git 树历史 | [A1](#a1-usrbincubic-omni-曾被误提交为-symlink) |
@@ -340,6 +342,29 @@ rpm --root="/mnt/A2/fedora-mini/custom-root" --dbpath="/usr/lib/sysimage/rpm" -q
 - **已知边界**：chroot 里 `dnf install kernel` 生成的 initramfs 不一定含 `dmsquash-live`，可能起不来 live；代码和 README 给了 `dracut --add dmsquash-live --force ...` 提示。
 - **历史提交**（`57fee9c`、`4943417`、`ef21c68`）：`commands/rebuild-live-initramfs` 在 chroot 里用目标内核版本重建带 `dmsquash-live livenet` 的 live initramfs 再写进 ISO；重建前从 vmlinuz 文件名还原完整发布号并核对 `/lib/modules`，写入后直接解析 cpio 确认含 `dmsquash-live`，不含就中止生成。别轻易"优化"掉。
 
+### E4. 单层 Live squashfs 与 live-rw 50 分钟卡死（2027-01-01）
+
+- **现象**：升级内核 / 装 XFCE 后重打包的 Fedora 45 live ISO，在 Hyper-V / VirtualBox 都卡在 `Job dev-mapper-live\x2drw.device/start running (2min 29s / 50min)`；原基础 ISO 正常启动。`vmlinuz` 与 initrd 同版本、initrd 里 `dmsquash-live` 模块齐全，不是驱动或模块缺失。
+- **根因（引导参数层的第三处逃生门）**：`commands/extract-root` 对"直接含根树、无内嵌 `LiveOS/rootfs.img`"的 squashfs/EROFS 走 tree 分支（不写 `.cubic_omni_mounts`），`commands/compress-root` 于是直接 `mksquashfs custom-root` 生成**单层根树 `LiveOS/squashfs.img`**。此时 `dmsquash-live-root` 走 OverlayFS 分支、**不创建 `/dev/mapper/live-rw`**，但 initrd 内 `dracut-dmsquash-generator` 默认仍按 dm-snapshot 生成 waits-on-live-rw 的 `sysroot.mount`，`JobRunningTimeoutSec=3000`（= 50 分钟）。`dmsquash-live-root` 写 `/xor_overlayfs` + `daemon-reload` 让 generator 改用的那一步在此链路未生效；缺的是内核命令行的 `rd.overlay=1`。旧实现只校验 initrd 含 `dmsquash-live`，不校验 squashfs 布局与 dm 设备是否匹配，所以坏 ISO 仍被判 Success。
+- **已固化对策（`generate_page.py`）**：
+  - 新增 `_generated_fedora_squashfs_needs_overlay()`：对生成的 `LiveOS/squashfs.img` 直接跑 `unsquashfs -l` 检查是否含 `rootfs.img`/`ext3fs.img`；不含即判定单层根树。直接查生成的镜像而非 extract 阶段挂载信息文件，因此快速模式、重复 Generate 也准确；`unsquashfs` 输出为 None 时按 D3 判空返回 False。
+  - 新增 `_add_overlay_boot_parameter()`：仅 Fedora 家族、仅 `root=live:` 的内核行（`linux/linuxefi/kernel/append`），幂等追加 `rd.overlay=1`，尊重已有的 `rd.overlay=`；与 `enforcing=0`、`rd.live.check` 移除同在 `update_disk_and_installer_info()` 与 `_correct_live_boot_parameters()` 里 best-effort 调用。
+  - `update_file_system_size()`：单层布局下删除残留并跳过写入 `LiveOS/filesystem.size`（该值由 `du custom-root` 算出，与新 squashfs 不匹配，且单层布局本不需要它）。
+  - 新增 `_correct_fedora_initrd_paths()`：修复 BIOS `boot/grub2/grub.cfg` 中 `initrd /images/pxeboot/initrd` 少 `.img` 的悬空路径（仅当同路径 + `.img` 确实存在时补，幂等）；`_identify_fedora_loader_targets()` 记录该缺失提示。
+- **验证**：`python3 -m py_compile` 通过；6 组内存 mock 用例验证单层/双层分派、3 类引导配置注入、`.img` 补全、幂等、尊重已有 `rd.overlay`、`filesystem.size` 删除/保留、`result=None` 判空。**未在本机做真实 Generate 与 ISO 实机启动**（需在 Linux 桌面环境完成）。
+- **另注**：`enforcing=0` 来自 `_correct_selinux_boot_parameters()`，不是基础 ISO 构建脚本引入；50min 来自 `JobRunningTimeoutSec=3000`，给 `/etc/fstab` 加 `x-systemd.device-timeout` 无效。
+
+### E5. 首次解压报 "Unable to identify the Linux file system" 与 combo 刷新竞态（2027-01-01）
+
+- **现象**：新建项目第一次解压 Fedora ISO 时，Extract 页 `Analyze the ISO layout` 报 `The distro family is ......... debian` → `Is error? True` → 弹 "Error. Unable to identify the Linux file system on this disk."；关掉重开后再解压就正常。
+- **根因**：`project_page.py` 的 `display_original_fields()` / `display_custom_fields()` 把 `block_*_handlers()` / `unblock_*_handlers()` 用 `displayer.idle_add()`（即 `GLib.idle_add`）**延迟**到主循环空闲，而 `set_text()` / `distro_family_combo.set_active()` 是**同步**执行。于是程序化刷新控件时 handler 尚未被阻塞，`changed` 回调会中途触发（`on_changed__project_page__distro_family_combo` 写 model + `configuration.save()`），并且连串刷新的 idle block/unblock 与用户操作 combo 之间存在竞态窗口，导致用户在 Project 页选的 Fedora 与最终模型/配置里的家族值不一致。家族始终由用户显式选择（见 B7），不能自动检测。
+- **修法**：把 `display_original_fields()` / `display_custom_fields()` 的 `displayer.idle_add(block/unblock_*_handlers)` 改为**同步** `block_*_handlers()` / `unblock_*_handlers()`，确保"先阻塞、再同步刷新控件、最后解除阻塞"原子完成；`extract_page.py` 在分析失败时新增 `_detect_likely_family()` 仅作**提示**（检测 `LiveOS/`、`images/pxeboot`、`arch/x86_64` 标志），告诉用户回 Project 页把家族改成 Fedora/Arch，不自动修改 model。
+- **验证**：真实 GTK Builder 模拟 `connect_signals` 全流程证实：新项目首次 `display_custom_fields` 不再提前写 `debian` 到 `cubic.conf`；用户选 Fedora 后 model/combo/config 一致；后续刷新不回退。`py_compile` 通过。**未做 GUI 实机解压回归**（需桌面环境，请用户实测）。
+- **补充（omni4，同一"第一次报错、重开就好"现象的第二个根因）**：即使家族已选对（日志 `The distro family is ... fedora`），首次解压仍可能报 `Is error? True`；日志关键是 `Check if the mount point is mounted → /.../source-disk → Is mounted? False` 紧接 `Analyze → /.../custom-disk`。`extract_page.enter('next')` 在 `source-disk` 未挂载时按 2024.02.86 迁移兼容逻辑回退到 `custom-disk`，而新建项目的 `custom-disk` 只有 `.disk/release_notes_url`，没有任何 `LiveOS/`/`casper/`，于是 `analyze_iso_layout()` 全 Empty → 失败。
+  - **"选 ISO 后自动跳到挂载界面"的真相（journalctl 实证）**：选 ISO 时 `project_page.selected_original_iso_file_path()` → `mount_original_iso()` 立即调用 `pkexec commands/mount-iso` 把 ISO loop 挂到项目目录下的 `source-disk`，这是设计使然（供 `initialize_original_from_iso()` 读 `.discinfo`/`.disk/info` 及后续分析、复制、解压）。17:19:14 挂载**成功**（`loop0: detected capacity change`、`ISO 9660 Extensions`），但项目目录位于 `/run/media/may/A1`（udisks2 挂载的可移动卷 `/dev/nbd0`）下，`/run/media/` 是 Cinnamon/Nemo 监视的路径，于是 17:19:15 桌面自动启动 `app-cinnamon-nemo` 弹出文件管理器窗口显示挂载的 ISO——这就是用户看到的"挂载界面"（策略 `allow_active=yes`，无 polkit 密码弹窗）。随后 17:19:21 `run-media-may-A1-1-source\x2ddisk.mount: Deactivated successfully`，挂载在 7 秒后被卸载（此时并无 Cubic 的 `pkexec unmount-iso`，下一次是 17:25:34），与 Nemo/udisks2 对该卷生命周期的介入同属一段事件；到 17:19:32 Extract 分析时 `os.path.ismount()` 已为 False。重开时 Project 页重新挂载且自动弹出/卸载时序已过，挂载能保持到分析，故恢复正常。
+  - **修法（omni4）**：`extract_page.py` 新增 `_ensure_original_iso_mounted()`，分析前对原始 ISO 做幂等 best-effort 重挂并核实 `is_mounted(mount_point, original_iso_file_path)`，仅在确实不可用时才回退 `custom-disk`；`project_page.mount_original_iso()` 记录挂载失败的输出与退出状态。家族依旧由用户显式选择，不自动检测。
+  - **规避建议**：项目目录不要放在 `/run/media/`（udisks2 可移动卷）下，改放家目录如 `~/cubic-projects/xxx`，即可避免 Nemo 自动弹出挂载窗口及挂载生命周期冲突。
+
 ---
 
 ## F. 可复用的排查方法
@@ -437,7 +462,7 @@ rpm --root="/mnt/A2/fedora-mini/custom-root" --dbpath="/usr/lib/sysimage/rpm" -q
 6. `prepare_page.py` 里 rpmdb 候选含 `lib/sysimage/rpm`，`query_format` 是单百分号，软警告分支是 `if / elif` 不被覆盖；`zh_CN.txt` 警告键与代码逐字一致。
 7. 改动命令脚本时同步核对 polkit action 数量与 `commands/` 数量一致（当前 17/17）；新增命令必须有对应 action + `exec.path`，且有"无挂载信息就早返回"的保护。
 8. 不要破坏双家族共存：任何命令改动都要在 Debian 与 Fedora 两条路径上验证；5 布局 E2E 矩阵是底线，尤其别把家族判断写死成二选一。
-9. 生成侧的幂等修正不要丢：卷标向配置看齐、`enforcing=0`、`rd.live.check` 移除、`implantisomd5` 重植、内核写入 loader 真实路径、快速模式只跳过压缩。
+9. 生成侧的幂等修正不要丢：卷标向配置看齐、`enforcing=0`、`rd.overlay=1`（单层根树）、`filesystem.size` 清理、`rd.live.check` 移除、`implantisomd5` 重植、内核写入 loader 真实路径、BIOS `initrd` 路径补 `.img`、快速模式只跳过压缩。Project 页刷新控件必须先同步 block handler 再 `set_active`/`set_text`（E5），勿改回 `idle_add`。
 10. 发 release 前用逐 blob sha 与 main 比对；token 用后立即撤销；清理 GitHub 产物时 `drop` 要带 `"sha": null`。
 11. 改动后跑本机可做的验证（YAML 解析、`py_compile`、模板替换）；容器构建 / ISO 流程明确标注"未在本机实测"，请用户在对应 Linux 机器上验证。
 12. 任何需要展开 / 解包的验证，先停下问用户要临时目录，不要自行用 `/tmp` 或项目目录；用户指定后再做，结束后清理自己产生的文件。

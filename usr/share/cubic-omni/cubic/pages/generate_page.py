@@ -940,7 +940,12 @@ def _identify_fedora_loader_targets():
         for match in re.finditer(r'(?im)^\s*(?:linux|linuxefi|kernel)\s+(?:\([^\s)]+\)\s*)?([^\s"$]+)', text):
             kernel_paths.append(_resolve_boot_file_path(file_path, match.group(1)))
         for match in re.finditer(r'(?im)^\s*(?:initrd|initrdefi)\s+(?:\([^\s)]+\)\s*)?([^\s"$]+)', text):
-            initrd_paths.append(_resolve_boot_file_path(file_path, match.group(1)))
+            disk_path = _resolve_boot_file_path(file_path, match.group(1))
+            initrd_paths.append(disk_path)
+            if disk_path.startswith('/'):
+                local_path = os.path.join(model.project.custom_disk_directory, disk_path.lstrip('/\\'))
+                if not os.path.isfile(local_path) and os.path.isfile(local_path + '.img'):
+                    logger.log_value('Note. The initrd boot path is missing its .img extension', disk_path)
         for match in re.finditer(r'(?i)\binitrd=([^\s"$]+)', text):
             initrd_paths.append(_resolve_boot_file_path(file_path, match.group(1)))
 
@@ -1814,6 +1819,31 @@ def update_file_system_size():
     else:
         message = f' The Linux file system size is {locale.format_string("%.2f", size_4_in_mib, True)} MiB ({size_4_in_bytes:n} bytes).'
 
+    # Fedora single-layer Live root trees (a squashfs that directly contains
+    # the root file system tree) do not use the classic filesystem.size file.
+    # Leaving a stale or mismatched LiveOS/filesystem.size on the disk is
+    # misleading and can confuse live media tools, so remove any leftover
+    # size files and skip writing new ones for this layout.
+    if _generated_fedora_squashfs_needs_overlay():
+        stale_size_files = []
+        for attribute in ('size_file_name', 'minimal_size_file_name', 'standard_size_file_name'):
+            file_name = getattr(model.layout, attribute, None)
+            if file_name:
+                stale_size_files.append(os.path.join(
+                    model.project.custom_disk_directory,
+                    model.layout.squashfs_directory,
+                    file_name))
+        for file_path in dict.fromkeys(stale_size_files):
+            try:
+                if os.path.isfile(file_path) or os.path.islink(file_path):
+                    os.remove(file_path)
+                    logger.log_value('Removed the stale file system size file', file_path)
+            except OSError as exception:
+                logger.log_value('Warning. Unable to remove the stale file system size file', exception)
+        displayer.update_label('generate_page__update_file_system_size_message', message, False)
+        displayer.update_status('generate_page__update_file_system_size', OK)
+        return False  # (No error)
+
     # Write the minimal file system size.
     if model.layout.minimal_size_file_name:
         try:
@@ -1977,14 +2007,27 @@ def update_disk_and_installer_info():
             except Exception as exception:
                 logger.log_value('Warning. Unable to update the archiso boot identity', exception)
 
-    # Correct the SELinux boot parameters and remove the media check
-    # boot parameter (Fedora family). These are best-effort; the disk
-    # image is generated even when the corrections fail.
+    # Correct the SELinux boot parameters, add rd.overlay=1 for single-layer
+    # Fedora Live root trees, and remove the media check boot parameter
+    # (Fedora family). These are best-effort; the disk image is generated
+    # even when the corrections fail.
 
     try:
         _correct_selinux_boot_parameters()
     except Exception as exception:
         logger.log_value('Warning. Unable to correct the SELinux boot parameters', exception)
+        logger.log_value('Do not propagate exception', exception)
+
+    try:
+        _add_overlay_boot_parameter()
+    except Exception as exception:
+        logger.log_value('Warning. Unable to add the overlay boot parameter', exception)
+        logger.log_value('Do not propagate exception', exception)
+
+    try:
+        _correct_fedora_initrd_paths()
+    except Exception as exception:
+        logger.log_value('Warning. Unable to correct the Fedora initrd boot paths', exception)
         logger.log_value('Do not propagate exception', exception)
 
     try:
@@ -2394,9 +2437,9 @@ def _update_archiso_boot_identity():
 def _correct_live_boot_parameters():
     """
     Correct the live media boot parameters for the distribution family
-    (SELinux enforcement and the media check). The corrections are
-    best-effort; a failure is logged and does not stop the generation
-    of the disk image.
+    (SELinux enforcement, OverlayFS for single-layer Live root trees, and
+    the media check). The corrections are best-effort; a failure is logged
+    and does not stop the generation of the disk image.
 
     Returns:
     is_error : bool
@@ -2407,6 +2450,18 @@ def _correct_live_boot_parameters():
         _correct_selinux_boot_parameters()
     except Exception as exception:
         logger.log_value('Warning. Unable to correct the SELinux boot parameters', exception)
+        logger.log_value('Do not propagate exception', exception)
+
+    try:
+        _add_overlay_boot_parameter()
+    except Exception as exception:
+        logger.log_value('Warning. Unable to add the overlay boot parameter', exception)
+        logger.log_value('Do not propagate exception', exception)
+
+    try:
+        _correct_fedora_initrd_paths()
+    except Exception as exception:
+        logger.log_value('Warning. Unable to correct the Fedora initrd boot paths', exception)
         logger.log_value('Do not propagate exception', exception)
 
     try:
@@ -2551,6 +2606,169 @@ def _correct_selinux_boot_parameters():
 
     logger.log_value('The number of boot configuration files updated', number_of_files_updated)
     logger.log_value('The number of kernel command lines updated', number_of_lines_updated)
+
+
+def _generated_fedora_squashfs_needs_overlay():
+    """
+    Determine whether the generated Fedora Live squashfs uses the single-layer
+    root tree layout, which requires rd.overlay=1 on the kernel command line.
+
+    Fedora Live squashfs images come in two layouts:
+
+    * Classic two-layer layout: LiveOS/squashfs.img contains an embedded ext4
+      root image (LiveOS/rootfs.img or LiveOS/ext3fs.img). dracut's
+      dmsquash-live builds a dm-snapshot writable layer named "live-rw", and
+      the initramfs generator emits a sysroot.mount that waits for
+      /dev/mapper/live-rw.
+
+    * Newer single-layer layout (Fedora 45 and similar): the squashfs directly
+      contains the root file system tree and has no embedded root image.
+      dmsquash-live-root switches to the OverlayFS branch and never creates
+      "live-rw". The initramfs generator must therefore emit an overlay-based
+      sysroot.mount instead. Without rd.overlay=1, the generator falls back to
+      the dm-snapshot branch and systemd waits 3000 seconds (50 minutes,
+      JobRunningTimeoutSec=3000) for dev-mapper-live-rw.device, which is never
+      created.
+
+    The generated squashfs is inspected directly (rather than relying on the
+    extract-phase mount info file), so this also works in fast mode and after
+    repeated Generate runs.
+
+    Returns:
+    bool : True if the generated image is a single-layer root tree and needs
+           rd.overlay=1; False for the two-layer layout or when the image
+           cannot be inspected (best-effort).
+    """
+
+    if model.project.distro_family != 'fedora':
+        return False
+
+    directory = model.layout.squashfs_directory
+    file_name = model.layout.squashfs_file_name
+    if not directory or not file_name:
+        logger.log_value('Skip. Cannot locate the generated Live squashfs image')
+        return False
+
+    squashfs_path = os.path.join(model.project.custom_disk_directory, directory, file_name)
+    if not os.path.isfile(squashfs_path):
+        logger.log_value('Skip. The generated Live squashfs image was not found', squashfs_path)
+        return False
+
+    command = ['unsquashfs', '-l', squashfs_path]
+    try:
+        result, exit_status, signal_status = execute_synchronous(command, working_directory=os.path.sep)
+    except Exception as exception:
+        logger.log_value('Warning. Unable to inspect the generated Live squashfs image', exception)
+        return False
+
+    if not result:
+        logger.log_value('Warning. No output when inspecting the generated Live squashfs image', squashfs_path)
+        return False
+
+    for line in result.splitlines():
+        stripped = line.strip()
+        if stripped.endswith('/rootfs.img') or stripped.endswith('/ext3fs.img') \
+                or stripped in ('rootfs.img', 'ext3fs.img'):
+            logger.log_value('The generated Live squashfs embeds a root image', stripped)
+            return False
+
+    logger.log_value('The generated Live squashfs is a single-layer root tree; rd.overlay=1 is required', squashfs_path)
+    return True
+
+
+def _add_overlay_boot_parameter():
+    """
+    Add "rd.overlay=1" to Fedora live kernel command lines when the generated
+    squashfs uses the single-layer root tree layout (see
+    _generated_fedora_squashfs_needs_overlay()).
+
+    This is a boot-parameter escape hatch alongside "enforcing=0" and the
+    removal of "rd.live.check": the host's extraction/repack tools cannot
+    preserve the classic two-layer dm-snapshot layout, so the boot
+    configuration is adapted to the layout actually produced.
+
+    The operation is idempotent and respects any existing "rd.overlay"
+    setting; it only touches kernel command lines with "root=live:", only
+    applies to the Fedora family, and is best-effort (never aborts generation).
+    """
+
+    logger.log_label('Add the overlay boot parameter')
+
+    if model.project.distro_family != 'fedora':
+        logger.log_value('Skip. Not applicable for the distribution family', model.project.distro_family)
+        return
+
+    if not _generated_fedora_squashfs_needs_overlay():
+        logger.log_value('Skip. The generated Live squashfs does not use the single-layer root tree layout')
+        return
+
+    number_of_files_updated = 0
+    number_of_lines_updated = 0
+    for file_path, text in _for_each_boot_configuration_file():
+        updated_lines = []
+        for line in text.splitlines(keepends=True):
+            line_is_kernel_command = bool(re.match(r'^\s*(?:linux(?:16|efi)?|kernel|append)\b', line.lower()))
+            if line_is_kernel_command and 'root=live:' in line:
+                if not re.search(r'(?i)\brd\.overlay\b', line):
+                    line_without_ending = line.rstrip('\n')
+                    line_ending = line[len(line_without_ending):]
+                    line = f'{line_without_ending} rd.overlay=1{line_ending}'
+                    number_of_lines_updated += 1
+                    logger.log_value('Added rd.overlay=1', line.strip())
+            updated_lines.append(line)
+        if _write_boot_configuration_file_updates(file_path, text, ''.join(updated_lines)):
+            number_of_files_updated += 1
+
+    logger.log_value('The number of boot configuration files updated', number_of_files_updated)
+    logger.log_value('The number of kernel command lines updated', number_of_lines_updated)
+
+
+def _correct_fedora_initrd_paths():
+    """
+    Repair GRUB initrd directives that reference a missing file while the
+    corresponding ".img" file exists on the disk (for example
+    "initrd /images/pxeboot/initrd" when only "/images/pxeboot/initrd.img"
+    is present). Some Fedora live ISOs ship such a stale BIOS menu entry,
+    which fails to boot with "file '/images/pxeboot/initrd' not found".
+
+    Only absolute GRUB paths are considered, only when the ".img" target
+    actually exists, and only for the Fedora family. Idempotent and
+    best-effort.
+    """
+
+    logger.log_label('Correct the Fedora initrd boot paths')
+
+    if model.project.distro_family != 'fedora':
+        logger.log_value('Skip. Not applicable for the distribution family', model.project.distro_family)
+        return
+
+    disk_directory = model.project.custom_disk_directory
+    number_of_files_updated = 0
+    number_of_lines_updated = 0
+    for file_path, text in _for_each_boot_configuration_file():
+        updated_lines = []
+        for line in text.splitlines(keepends=True):
+            line_without_ending = line.rstrip('\n')
+            line_ending = line[len(line_without_ending):]
+            match = re.match(
+                r'^(\s*(?:initrd|initrdefi)\s+(?:\([^\s)]+\)\s*)?)([^\s"$]+)(.*)$',
+                line_without_ending,
+                re.IGNORECASE)
+            if match:
+                prefix, disk_path, suffix = match.group(1), match.group(2), match.group(3)
+                if disk_path.startswith('/'):
+                    local_path = os.path.join(disk_directory, disk_path.lstrip('/\\'))
+                    if not os.path.isfile(local_path) and os.path.isfile(local_path + '.img'):
+                        corrected_path = disk_path + '.img'
+                        line = f'{prefix}{corrected_path}{suffix}{line_ending}'
+                        number_of_lines_updated += 1
+                        logger.log_value('Corrected the initrd boot path', f'{disk_path} -> {corrected_path}')
+            updated_lines.append(line)
+        if _write_boot_configuration_file_updates(file_path, text, ''.join(updated_lines)):
+            number_of_files_updated += 1
+
+    logger.log_value('The number of boot configuration files updated', number_of_files_updated)
+    logger.log_value('The number of initrd lines updated', number_of_lines_updated)
 
 
 def _remove_media_check_boot_parameter():

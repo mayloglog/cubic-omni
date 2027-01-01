@@ -343,14 +343,21 @@ def enter(action, old_page=None):
 
                 source_directory_path = model.project.iso_mount_point
 
-                # ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
-                # TODO: Remove this section in the future. [2024-08-10]
-                # Migrate a project created using Cubic version
-                # 2024.02.86 to a newer version.
-                # ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
-                # If the original iso is not available, use the
-                # previously copied disk.
-                if not iso_utilities.is_mounted(model.project.iso_mount_point):
+                # Ensure the original ISO is actually mounted before
+                # analyzing its layout. mount_original_iso() on the
+                # Project page does not check the result of the mount
+                # command, so a transient mount failure (loop device,
+                # polkit, or timing) can leave source-disk unmounted on
+                # the first run. Retrying here is idempotent and
+                # best-effort.
+                if not _ensure_original_iso_mounted():
+                    # ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+                    # TODO: Remove this section in the future.
+                    # [2024-08-10] Migrate a project created using
+                    # Cubic version 2024.02.86 to a newer version.
+                    # ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+                    # If the original iso is not available, use the
+                    # previously copied disk.
                     source_directory_path = model.project.custom_disk_directory
 
                 # Analyze the ISO layout.
@@ -369,6 +376,22 @@ def enter(action, old_page=None):
                     # application is stuck).
                     displayer.update_status('extract_page__analyze_original_iso', ERROR)
                     message = 'Error. Unable to identify the Linux file system on this disk.'
+                    # The distribution family is chosen explicitly by the
+                    # user on the Project page and is never auto-detected.
+                    # When analysis fails, only *hint* if the disk clearly
+                    # belongs to a different family, so the user knows to
+                    # go back and correct the combo instead of having to
+                    # close and reopen Cubic.
+                    likely_family = _detect_likely_family(source_directory_path)
+                    if likely_family:
+                        family_key = likely_family.lower().split()[0]
+                        if model.project.distro_family != family_key:
+                            message = (
+                                f'Error. This disk looks like a {likely_family} ISO, but the '
+                                f'Distribution family is set to {model.project.distro_family.title()}. '
+                                f'Go back to the Project page and select {likely_family}, then continue.'
+                            )
+                            logger.log_value('Hint. Distribution family may be incorrect', likely_family)
                     displayer.update_label('extract_page__analyze_original_iso_message', message, True)
                     return  # Stay on this page.
 
@@ -1035,6 +1058,71 @@ def _analyze_manjaro_layout(source_directory_path):
         logger.log_value('Detected Manjaro layered ISO', ', '.join(layers))
         return
     model.project.manjaro_layers = None
+
+
+def _detect_likely_family(source_directory_path):
+    """
+    Best-effort hint used only when ISO layout analysis failed. Never
+    modifies model.project.distro_family: the family is always chosen
+    explicitly by the user on the Project page.
+    """
+    if not source_directory_path or not os.path.isdir(source_directory_path):
+        return None
+    # Fedora Live / installer layout markers.
+    if os.path.isfile(os.path.join(source_directory_path, 'LiveOS', 'squashfs.img')) or \
+       os.path.isdir(os.path.join(source_directory_path, 'images', 'pxeboot')) or \
+       os.path.isfile(os.path.join(source_directory_path, 'EFI', 'BOOT', 'grub.cfg')) or \
+       os.path.isdir(os.path.join(source_directory_path, 'LiveOS')):
+        return 'Fedora'
+    # Arch / Manjaro archiso layout markers.
+    if os.path.isdir(os.path.join(source_directory_path, 'arch', 'x86_64')) or \
+       os.path.isfile(os.path.join(source_directory_path, 'arch', 'x86_64', 'airootfs.sfs')):
+        return 'Arch / Manjaro'
+    return None
+
+
+def _ensure_original_iso_mounted():
+    """
+    Idempotent, best-effort mount of the original ISO on the project's
+    source-disk mount point.
+
+    Returns True only if the exact original ISO is mounted on the mount
+    point afterwards; False when the ISO is unavailable or mounting failed.
+    Never raises: all results are checked (see PITFALLS D3).
+    """
+    iso_directory = model.original.iso_directory
+    iso_file_name = model.original.iso_file_name
+    mount_point = model.project.iso_mount_point
+    if not iso_directory or not iso_file_name or not mount_point:
+        return False
+
+    original_iso_file_path = os.path.join(iso_directory, iso_file_name)
+    if not os.path.isfile(original_iso_file_path):
+        return False
+
+    # Already mounted with the expected ISO.
+    if iso_utilities.is_mounted(mount_point, original_iso_file_path):
+        return True
+
+    try:
+        file_utilities.make_directory(mount_point)
+    except OSError as exception:
+        logger.log_value('Unable to create the ISO mount point', str(exception))
+        return False
+
+    # A different ISO may be mounted on the same mount point.
+    if iso_utilities.is_mounted(mount_point):
+        iso_utilities.unmount(mount_point)
+
+    user_id = os.getuid()
+    group_id = os.getgid()
+    result, exit_status, signal_status = iso_utilities.mount(
+        original_iso_file_path, mount_point, user_id, group_id)
+    if exit_status or signal_status:
+        logger.log_value('Warning, unable to mount the original ISO',
+                         f'{result} (exit: {exit_status}, signal: {signal_status})')
+
+    return iso_utilities.is_mounted(mount_point, original_iso_file_path)
 
 
 def analyze_iso_layout(source_directory_path):
