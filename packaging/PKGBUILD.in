@@ -37,4 +37,9 @@ package() {
 
   install -D -m 644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
   install -D -m 644 debian/copyright "$pkgdir/usr/share/doc/$pkgname/copyright"
+
+  # The git tree stores these files as 0644; the launcher and helper commands
+  # must be executable for polkit and the wizard to run them.
+  chmod 0755 "$pkgdir/usr/share/$pkgname/cubic_wizard.py"
+  chmod 0755 "$pkgdir/usr/share/$pkgname/commands/"*
 }

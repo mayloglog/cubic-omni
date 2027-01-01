@@ -54,6 +54,10 @@ install -m 644 usr/share/bash-completion/completions/%{name} %{buildroot}%{_data
 cp -a usr/share/icons %{buildroot}%{_datadir}/
 install -d -m 755 %{buildroot}%{_mandir}/man1
 install -m 644 usr/share/man/man1/%{name}.1 %{buildroot}%{_mandir}/man1/
+# The git tree stores these files as 0644; the launcher and helper commands
+# must be executable for polkit and the wizard to run them.
+chmod 0755 %{buildroot}%{_datadir}/%{name}/cubic_wizard.py
+chmod 0755 %{buildroot}%{_datadir}/%{name}/commands/*
 
 %files
 %{_bindir}/%{name}
