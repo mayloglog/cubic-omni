@@ -81,7 +81,7 @@
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
                 <property name="valign">start</property>
-                <property name="icon-name">cubic-bullet-symbolic</property>
+                <property name="icon-name">cubic-omni-bullet-symbolic</property>
               </object>
               <packing>
                 <property name="left-attach">0</property>
@@ -180,7 +180,7 @@
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
                 <property name="valign">start</property>
-                <property name="icon-name">cubic-bullet-symbolic</property>
+                <property name="icon-name">cubic-omni-bullet-symbolic</property>
               </object>
               <packing>
                 <property name="left-attach">0</property>
@@ -265,7 +265,7 @@
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
                 <property name="valign">start</property>
-                <property name="icon-name">cubic-bullet-symbolic</property>
+                <property name="icon-name">cubic-omni-bullet-symbolic</property>
               </object>
               <packing>
                 <property name="left-attach">0</property>
@@ -350,7 +350,7 @@
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
                 <property name="valign">start</property>
-                <property name="icon-name">cubic-bullet-symbolic</property>
+                <property name="icon-name">cubic-omni-bullet-symbolic</property>
               </object>
               <packing>
                 <property name="left-attach">0</property>
@@ -435,7 +435,7 @@
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
                 <property name="valign">start</property>
-                <property name="icon-name">cubic-bullet-symbolic</property>
+                <property name="icon-name">cubic-omni-bullet-symbolic</property>
               </object>
               <packing>
                 <property name="left-attach">0</property>

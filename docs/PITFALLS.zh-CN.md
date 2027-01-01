@@ -23,6 +23,7 @@
 | 选了新内核 ISO 还是旧的、快速模式内核失效 | 内核选择 | [E3](#e3-内核选择必须写到-loader-真实路径) |
 | 卡 `dev-mapper-live-rw.device` 50 分钟 | 单层 squashfs / OverlayFS | [E4](#e4-单层-live-squashfs-与-live-rw-50-分钟卡死2027-01-01) |
 | 首次解压报 `Unable to identify the Linux file system`，关掉重开正常 | combo 刷新 handler 阻塞用 idle_add 延迟，家族选择竞态 | [E5](#e5-首次解压报-unable-to-identify-the-linux-file-system-与-combo-刷新竞态2027-01-01) |
+| GUI 图标缺失 / 灰色缺图占位符 | fork 改名后 UI 的 icon-name 仍是旧名 `cubic*` | [E6](#e6-gui-图标资源缺失灰色缺图占位符与-fork-图标命名不一致2027-01-01) |
 | 怎么排查"卡住"、怎么回归、怎么转写截图 | 排查方法 | [F](#f-可复用的排查方法) |
 | release 传错包、token 泄露、GitHub API 抖动 | 发布卫生 | [G](#g-发布与凭据卫生) |
 | `usr/bin/cubic-omni` 被当成符号链接、CI "File name too long" | Git 树历史 | [A1](#a1-usrbincubic-omni-曾被误提交为-symlink) |
@@ -364,6 +365,14 @@ rpm --root="/mnt/A2/fedora-mini/custom-root" --dbpath="/usr/lib/sysimage/rpm" -q
   - **"选 ISO 后自动跳到挂载界面"的真相（journalctl 实证）**：选 ISO 时 `project_page.selected_original_iso_file_path()` → `mount_original_iso()` 立即调用 `pkexec commands/mount-iso` 把 ISO loop 挂到项目目录下的 `source-disk`，这是设计使然（供 `initialize_original_from_iso()` 读 `.discinfo`/`.disk/info` 及后续分析、复制、解压）。17:19:14 挂载**成功**（`loop0: detected capacity change`、`ISO 9660 Extensions`），但项目目录位于 `/run/media/may/A1`（udisks2 挂载的可移动卷 `/dev/nbd0`）下，`/run/media/` 是 Cinnamon/Nemo 监视的路径，于是 17:19:15 桌面自动启动 `app-cinnamon-nemo` 弹出文件管理器窗口显示挂载的 ISO——这就是用户看到的"挂载界面"（策略 `allow_active=yes`，无 polkit 密码弹窗）。随后 17:19:21 `run-media-may-A1-1-source\x2ddisk.mount: Deactivated successfully`，挂载在 7 秒后被卸载（此时并无 Cubic 的 `pkexec unmount-iso`，下一次是 17:25:34），与 Nemo/udisks2 对该卷生命周期的介入同属一段事件；到 17:19:32 Extract 分析时 `os.path.ismount()` 已为 False。重开时 Project 页重新挂载且自动弹出/卸载时序已过，挂载能保持到分析，故恢复正常。
   - **修法（omni4）**：`extract_page.py` 新增 `_ensure_original_iso_mounted()`，分析前对原始 ISO 做幂等 best-effort 重挂并核实 `is_mounted(mount_point, original_iso_file_path)`，仅在确实不可用时才回退 `custom-disk`；`project_page.mount_original_iso()` 记录挂载失败的输出与退出状态。家族依旧由用户显式选择，不自动检测。
   - **规避建议**：项目目录不要放在 `/run/media/`（udisks2 可移动卷）下，改放家目录如 `~/cubic-projects/xxx`，即可避免 Nemo 自动弹出挂载窗口及挂载生命周期冲突。
+
+### E6. GUI 图标资源缺失（灰色缺图占位符）与 fork 图标命名不一致（2027-01-01）
+
+- **现象**：Fedora 45 实机安装 RPM 后，Start 页中央显示灰色"缺文件"三角占位符而不是 Cubic-Omni 橙红立方体 logo；各页 `cubic-*-symbolic` 小图标也不显示。
+- **排查结论（不是漏打包）**：三平台包均完整包含 `usr/share/cubic-omni/assets/*` 与 `usr/share/icons/hicolor/**/cubic-omni*`。真正原因是 fork 按 A4/兼容性把图标文件改名为 `cubic-omni`、`cubic-omni-*-symbolic.svg`，`displayer.py` 的动态图标表也同步改成 `cubic-omni-*`，但 **12 个 `.ui` 文件里 39 处 `<property name="icon-name">` 仍引用上游旧名** `cubic` / `cubic-bullet-symbolic` / `cubic-blank-symbolic` / `cubic-error-symbolic` / `cubic-information-symbolic`。`Gtk.IconTheme.lookup_icon()` 实测：`cubic`、`cubic-bullet-symbolic` → NOT FOUND，`cubic-omni`、`cubic-omni-bullet-symbolic` → 正常命中。
+- **修法（omni5）**：把 12 个 `.ui` 中全部 39 处旧图标名替换为 `cubic-omni` 对应名（`cubic` → `cubic-omni`，`cubic-*-symbolic` → `cubic-omni-*-symbolic`）。不动图标文件本身（保持与上游 cubic 共存，见 A4）。
+- **验证**：Fedora 45 实机重启后抓屏确认 Start 页 logo 正常显示；`compression_page.ui` 的相对 pixbuf `../../assets/compression-grid.svg` 实测可解析（无需改）；21 个 `.ui` XML 语法校验通过；`grep` 复核无残留旧图标名。
+- **教训**：fork 改名时，除打包文件、desktop、polkit action id 外，**UI `.ui` 中的 `icon-name` 字符串**也是必须同步的清单项（静态 grep 可一次性核对）。
 
 ---
 

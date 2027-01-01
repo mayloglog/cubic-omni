@@ -73,7 +73,7 @@
           <object class="GtkImage" id="terminal_page__status">
             <property name="visible">True</property>
             <property name="can-focus">False</property>
-            <property name="icon-name">cubic-error-symbolic</property>
+            <property name="icon-name">cubic-omni-error-symbolic</property>
           </object>
           <packing>
             <property name="expand">False</property>

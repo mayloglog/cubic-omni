@@ -221,7 +221,7 @@
               <object class="GtkImage" id="project_page__original_iso_file_name_status">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="icon-name">cubic-blank-symbolic</property>
+                <property name="icon-name">cubic-omni-blank-symbolic</property>
               </object>
               <packing>
                 <property name="left-attach">3</property>
@@ -298,7 +298,7 @@
               <object class="GtkImage" id="project_page__original_iso_directory_status">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="icon-name">cubic-blank-symbolic</property>
+                <property name="icon-name">cubic-omni-blank-symbolic</property>
               </object>
               <packing>
                 <property name="left-attach">3</property>
@@ -373,7 +373,7 @@
               <object class="GtkImage" id="project_page__original_iso_volume_id_status">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="icon-name">cubic-blank-symbolic</property>
+                <property name="icon-name">cubic-omni-blank-symbolic</property>
               </object>
               <packing>
                 <property name="left-attach">3</property>
@@ -522,7 +522,7 @@
               <object class="GtkImage" id="project_page__original_iso_disk_name_status">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="icon-name">cubic-blank-symbolic</property>
+                <property name="icon-name">cubic-omni-blank-symbolic</property>
               </object>
               <packing>
                 <property name="left-attach">3</property>
@@ -597,7 +597,7 @@
               <object class="GtkImage" id="project_page__original_iso_release_notes_url_status">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="icon-name">cubic-blank-symbolic</property>
+                <property name="icon-name">cubic-omni-blank-symbolic</property>
               </object>
               <packing>
                 <property name="left-attach">3</property>
@@ -699,7 +699,7 @@
               <object class="GtkImage" id="project_page__custom_iso_version_number_status">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="icon-name">cubic-blank-symbolic</property>
+                <property name="icon-name">cubic-omni-blank-symbolic</property>
               </object>
               <packing>
                 <property name="left-attach">3</property>
@@ -1003,7 +1003,7 @@
               <object class="GtkImage" id="project_page__custom_iso_release_name_status">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="icon-name">cubic-blank-symbolic</property>
+                <property name="icon-name">cubic-omni-blank-symbolic</property>
               </object>
               <packing>
                 <property name="left-attach">3</property>
@@ -1074,7 +1074,7 @@
               <object class="GtkImage" id="project_page__custom_iso_disk_name_status">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="icon-name">cubic-blank-symbolic</property>
+                <property name="icon-name">cubic-omni-blank-symbolic</property>
               </object>
               <packing>
                 <property name="left-attach">3</property>
@@ -1145,7 +1145,7 @@
               <object class="GtkImage" id="project_page__custom_iso_release_notes_url_status">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="icon-name">cubic-blank-symbolic</property>
+                <property name="icon-name">cubic-omni-blank-symbolic</property>
               </object>
               <packing>
                 <property name="left-attach">3</property>
@@ -1233,7 +1233,7 @@
               <object class="GtkImage" id="project_page__custom_update_os_release_status">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="icon-name">cubic-blank-symbolic</property>
+                <property name="icon-name">cubic-omni-blank-symbolic</property>
               </object>
               <packing>
                 <property name="left-attach">4</property>
@@ -1281,7 +1281,7 @@
               <object class="GtkImage" id="project_page__distro_family_status">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="icon-name">cubic-blank-symbolic</property>
+                <property name="icon-name">cubic-omni-blank-symbolic</property>
               </object>
               <packing>
                 <property name="left-attach">3</property>

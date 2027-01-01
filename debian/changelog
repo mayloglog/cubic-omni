@@ -1,3 +1,14 @@
+cubic-omni (2027.01.01-omni5) noble; urgency=low
+
+  * Fix missing icons throughout the GUI (e.g. the grey broken-image
+    placeholder in the center of the Start page). Image resources were
+    packaged correctly, but 39 icon-name references across 12 .ui files
+    still used the upstream "cubic" / "cubic-*-symbolic" names while the
+    fork ships "cubic-omni" / "cubic-omni-*-symbolic" icons. Updated all
+    icon-name references to match the packaged icon theme.
+
+ -- Fedora Edition <fedora@example.com>  Fri, 01 Jan 2027 20:20:00 +0800
+
 cubic-omni (2027.01.01-omni4) noble; urgency=low
 
   * Fix the first-run "Unable to identify the Linux file system on this
